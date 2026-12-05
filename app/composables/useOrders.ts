@@ -233,6 +233,10 @@ function mapStatus(status: string): OrderStatus {
   if (status === 'waiting_payment' || status === 'pending') return 'awaiting_payment'
   if (status.startsWith('cancel_') || status === 'returned') return 'cancelled'
   if (status === 'delivery' || status === 'delivered') return 'delivered'
+  // The fulfilment pipeline: these expose the postal-tracking block, which is
+  // gated on the `shipping` UI state. Without this they collapse to
+  // `processing` and `posted_verify_code` / tracking never renders.
+  if (status === 'ready_for_send' || status === 'send_to_center' || status === 'sending') return 'shipping'
   return 'processing'
 }
 
