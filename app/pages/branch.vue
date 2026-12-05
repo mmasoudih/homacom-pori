@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Live copy + branch rows from `GET /shop/public/branch-page`; the designed
+ * Live copy + branch rows from `GET /public/branch-page`; the designed
  * page data remains the fallback for anything the admin has not saved yet.
  */
 const { page: branchPage } = useBranchPage()
@@ -37,7 +37,7 @@ watch(
     <main class="flex flex-col items-center">
       <!--
         DEBUG: `.not-from-api` paints red everything that does NOT come from
-        `GET /shop/public/branch-page` (hardcoded labels, local SVG/PNG assets,
+        `GET /public/branch-page` (hardcoded labels, local SVG/PNG assets,
         mock copy). The breadcrumb is route-driven (`~/utils/breadcrumbs`), so
         it is not marked. Remove the class from these nodes to restore the
         design.
@@ -208,7 +208,7 @@ watch(
 <style scoped>
 /*
  * DEBUG marker: red = this piece does NOT come from
- * `GET /shop/public/branch-page` (hardcoded label, local asset, mock copy).
+ * `GET /public/branch-page` (hardcoded label, local asset, mock copy).
  * `grep -n not-from-api` lists every marked node; delete the rule and the
  * class usages to restore the normal design.
  */

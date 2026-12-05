@@ -18,7 +18,7 @@ useHead({
   title: 'خرید اقساطی | هماکام',
 })
 
-// Live copy from `GET /shop/public/installment-page`; the designed content is
+// Live copy from `GET /public/installment-page`; the designed content is
 // the fallback while the API is cold or a key has not been saved yet.
 const { page: installmentPage } = useInstallmentPage()
 
@@ -100,7 +100,7 @@ const categoryIcons: Record<string, string> = {
     <main class="flex flex-col items-center pb-16">
       <!--
         DEBUG: `.not-from-api` paints red everything that does NOT come from
-        `GET /shop/public/installment-page` (hardcoded labels, local SVG/PNG
+        `GET /public/installment-page` (hardcoded labels, local SVG/PNG
         assets, mock copy). The breadcrumb is route-driven
         (`~/utils/breadcrumbs`), so it is not marked. Remove the class from
         these nodes to restore the design.
@@ -546,7 +546,7 @@ const categoryIcons: Record<string, string> = {
 <style scoped>
 /**
  * DEBUG marker: red = this piece does NOT come from
- * `GET /shop/public/installment-page` (mock copy or a locally drawn asset).
+ * `GET /public/installment-page` (mock copy or a locally drawn asset).
  * `grep -n not-from-api` lists every marked node; delete the rule and the
  * class usages to restore the normal design.
  */

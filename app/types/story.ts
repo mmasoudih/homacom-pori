@@ -13,7 +13,7 @@ export interface StoryItem {
   accent?: boolean
 }
 
-/** Shape returned by `GET /api/shop/stories`. */
+/** Shape returned by `GET /api/stories`. */
 export interface StoryApiItem {
   id: number
   thumbnail?: string | null

@@ -8,7 +8,7 @@ import { gatewayLabel } from '~/utils/payment'
  *
  * Since 2026-11-03 the bank handler redirects with a plain order id
  * (`/payment-result?pid=<order_id>`), so the receipt is resolved directly from
- * `GET /shop/order/{pid}`. A missing/unknown pid keeps the newest-invoice
+ * `GET /order/{pid}`. A missing/unknown pid keeps the newest-invoice
  * best-effort fallback, and the profile is refreshed so wallet top-ups show
  * their new balance.
  */

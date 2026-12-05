@@ -14,7 +14,7 @@ const config = useRuntimeConfig();
 // Stories come from the shop API. If the endpoint is unavailable the design's
 // placeholder circles keep the strip usable instead of leaving it empty.
 const { data: storiesResponse } = await useFetch<{ data?: StoryApiItem[] }>(
-  () => `${config.public.apiBase}/shop/stories`,
+  () => `${config.public.apiBase}/stories`,
   { key: "shop-stories", default: () => ({ data: [] }) },
 );
 

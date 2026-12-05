@@ -79,7 +79,7 @@ export function useBlogNav() {
     'shop-blog-categories',
     async () => {
       try {
-        const header = await api.get<{ categories?: ApiBlogCategory[] }>('/shop/public/blog-header', { skipAuth: true })
+        const header = await api.get<{ categories?: ApiBlogCategory[] }>('/public/blog-header', { skipAuth: true })
         const headerCategories = header.data?.categories ?? []
         if (headerCategories.length)
           return headerCategories.map(mapBlogCategory)
@@ -88,7 +88,7 @@ export function useBlogNav() {
         // Fall through to the category endpoint below.
       }
 
-      const res = await api.get<ApiBlogCategory[]>('/shop/public/blog-category', { skipAuth: true })
+      const res = await api.get<ApiBlogCategory[]>('/public/blog-category', { skipAuth: true })
       const items = Array.isArray(res.data) ? res.data : []
       return items.length ? items.map(mapBlogCategory) : blogNav
     },
@@ -129,7 +129,7 @@ export function useBrands() {
   const { data: brandItems, pending, error, refresh } = useAsyncData<BrandItem[]>(
     'shop-brands',
     async () => {
-      const res = await api.get<ApiBrand[]>('/shop/brands', { skipAuth: true })
+      const res = await api.get<ApiBrand[]>('/brands', { skipAuth: true })
       const items = Array.isArray(res.data) ? res.data : []
       if (!items.length) return brandsPage.items
 
@@ -159,7 +159,7 @@ export function useFaqs() {
   const { data: faqContent, pending, error, refresh } = useAsyncData<FaqContent>(
     'shop-faqs',
     async () => {
-      const res = await api.get<ApiFaqSubject[]>('/shop/faqs', { skipAuth: true })
+      const res = await api.get<ApiFaqSubject[]>('/faqs', { skipAuth: true })
       const subjects = Array.isArray(res.data) ? res.data : []
       if (!subjects.length)
         return { categories: faqCategories, items: faqItems }
@@ -241,7 +241,7 @@ export function useHomeBanners() {
     'shop-home-banners',
     async () => {
       try {
-        const res = await api.get<ApiBanner[]>('/shop/banners', { skipAuth: true })
+        const res = await api.get<ApiBanner[]>('/banners', { skipAuth: true })
         const items = (res.data ?? []).map(item => ({ ...mapBanner(item, apiBase), position: item.position }))
         if (!items.length) return bannerSlots.value
 
@@ -364,7 +364,7 @@ export function useShopColors() {
   const { data: colors } = useAsyncData<SearchColorOption[]>(
     'shop-colors',
     async () => {
-      const res = await api.get<ApiColor[]>('/shop/public/colors', { skipAuth: true })
+      const res = await api.get<ApiColor[]>('/public/colors', { skipAuth: true })
       const items = Array.isArray(res.data) ? res.data : []
       if (!items.length) return searchColorOptions
 
@@ -390,7 +390,7 @@ export function useSiteHeader() {
   const { data: siteHeader, pending, error, refresh } = useAsyncData<ApiSiteHeader>(
     'shop-site-header',
     async () => {
-      const res = await api.get<ApiSiteHeader>('/shop/public/site-header', { skipAuth: true })
+      const res = await api.get<ApiSiteHeader>('/public/site-header', { skipAuth: true })
       return res.data ?? {}
     },
     { default: () => ({}) },
@@ -406,7 +406,7 @@ export function useSiteFooter() {
   const { data: siteFooter } = useAsyncData<ApiSiteFooter>(
     'shop-footer',
     async () => {
-      const res = await api.get<ApiSiteFooter>('/shop/public/footer', { skipAuth: true })
+      const res = await api.get<ApiSiteFooter>('/public/footer', { skipAuth: true })
       return res.data ?? {}
     },
     { default: () => ({}) },
@@ -435,7 +435,7 @@ export interface AboutContent {
 const EMPTY_ABOUT: AboutContent = { aboutUs: '', aboutUsLink: '', seoAbout: '' }
 
 /**
- * About Us copy (`GET /shop/public/about`).
+ * About Us copy (`GET /public/about`).
  *
  * Unset option keys come back as `null`, so every field is normalised to a
  * string and the page keeps its designed content until real copy exists.
@@ -447,7 +447,7 @@ export function useAboutPage() {
     'shop-public-about',
     async () => {
       try {
-        const res = await api.get<ApiAbout>('/shop/public/about', { skipAuth: true })
+        const res = await api.get<ApiAbout>('/public/about', { skipAuth: true })
         const row = res.data ?? {}
         return {
           aboutUs: row.about_us ?? '',
@@ -560,7 +560,7 @@ function parseContactPopup(value: unknown): ContactPopupEntry[] {
 }
 
 /**
- * Contact Us payload (`GET /shop/public/contact`).
+ * Contact Us payload (`GET /public/contact`).
  *
  * All 11 keys are always present; missing settings are `null`. The designed
  * copy is kept for labels, and `contact_popup_status` gates the widget.
@@ -572,7 +572,7 @@ export function useContactPage() {
     'shop-public-contact',
     async () => {
       try {
-        const res = await api.get<ApiContact>('/shop/public/contact', { skipAuth: true })
+        const res = await api.get<ApiContact>('/public/contact', { skipAuth: true })
         const row = res.data ?? {}
         return {
           tel: row.tel ?? '',
@@ -739,7 +739,7 @@ function mapInstallmentPage(data: ApiInstallmentPage, apiBase: string): Installm
 }
 
 /**
- * Installment landing page (`GET /shop/public/installment-page`).
+ * Installment landing page (`GET /public/installment-page`).
  *
  * `data` is `{ content, partners, faq }` — every content key is always
  * present, but unset keys are `null` and list blocks default to `[]`. The
@@ -755,7 +755,7 @@ export function useInstallmentPage() {
     'shop-public-installment-page',
     async () => {
       try {
-        const res = await api.get<ApiInstallmentPage>('/shop/public/installment-page', { skipAuth: true })
+        const res = await api.get<ApiInstallmentPage>('/public/installment-page', { skipAuth: true })
         return mapInstallmentPage(res.data ?? {}, apiBase)
       }
       catch {
@@ -858,7 +858,7 @@ function mapCollaborationPage(data: ApiCollaborationPage): CollaborationPageData
 }
 
 /**
- * B2B / collaboration landing page (`GET /shop/public/collaboration-page`).
+ * B2B / collaboration landing page (`GET /public/collaboration-page`).
  *
  * `data` is `{ content, faq }`; all 21 content keys are always present, unset
  * keys are `null` and list blocks default to `[]`. As on the installment page,
@@ -871,7 +871,7 @@ export function useCollaborationPage() {
     'shop-public-collaboration-page',
     async () => {
       try {
-        const res = await api.get<ApiCollaborationPage>('/shop/public/collaboration-page', { skipAuth: true })
+        const res = await api.get<ApiCollaborationPage>('/public/collaboration-page', { skipAuth: true })
         return mapCollaborationPage(res.data ?? {})
       }
       catch {
@@ -950,7 +950,7 @@ function mapBranchPage(data: ApiBranchPage, apiBase: string): BranchPageData {
 }
 
 /**
- * Branch landing page (`GET /shop/public/branch-page`).
+ * Branch landing page (`GET /public/branch-page`).
  *
  * Every content key is always present (unset ones `null`, `tabs` `[]`); the
  * designed copy fills in whatever the admin has not saved yet.
@@ -964,7 +964,7 @@ export function useBranchPage() {
     'shop-public-branch-page',
     async () => {
       try {
-        const res = await api.get<ApiBranchPage>('/shop/public/branch-page', { skipAuth: true })
+        const res = await api.get<ApiBranchPage>('/public/branch-page', { skipAuth: true })
         return mapBranchPage(res.data ?? {}, apiBase)
       }
       catch {

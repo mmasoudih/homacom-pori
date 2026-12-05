@@ -31,7 +31,7 @@ const { orders, loaded, load: loadOrders } = useOrders()
 const { refers, loaded: refersLoaded, load: loadRefers } = useRefers()
 
 // Orders and return requests are separate endpoints; the "مرجوع شده" tab reads
-// `GET /shop/order/refers`, every other tab reads `GET /shop/order`.
+// `GET /order/refers`, every other tab reads `GET /order`.
 await Promise.all([
   loadOrders({ type: 'all', paymentStatus: paymentFilter.value }),
   loadRefers(),

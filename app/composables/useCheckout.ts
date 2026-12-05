@@ -24,7 +24,7 @@ export type PaymentMethod = 'online' | 'wallet' | 'installment' | 'bank_transfer
  * Checkout session state (step 1 shipping info → step 2 payment).
  *
  * Shipping methods, delivery slots and payment methods come from the public
- * `/shop/public/*` endpoints; the shipping selection is persisted on the cart
+ * `/public/*` endpoints; the shipping selection is persisted on the cart
  * through `set-shipping` as soon as it is complete.
  */
 export function useCheckout() {
@@ -108,7 +108,7 @@ export function useCheckout() {
    * Add a saved address to the checkout list and select it.
    *
    * `id` is the backend `shop_user_address.id` returned by
-   * `POST /shop/user/address`. It must be numeric: the cart only accepts real
+   * `POST /user/address`. It must be numeric: the cart only accepts real
    * ids through `set-user-address`, so a local placeholder would make the
    * address look selected while leaving the cart without one.
    */

@@ -21,7 +21,7 @@ useHead({
   title: 'پنل همکار و سازمانی | هماکام',
 })
 
-// Live copy from `GET /shop/public/collaboration-page`; the designed content
+// Live copy from `GET /public/collaboration-page`; the designed content
 // is the fallback while the API is cold or a key has not been saved yet.
 const { page: collaborationPage } = useCollaborationPage()
 
@@ -74,7 +74,7 @@ const selectedCategory = ref(0)
     <main class="flex flex-col items-center">
       <!--
         DEBUG: `.not-from-api` paints red everything that does NOT come from
-        `GET /shop/public/collaboration-page` (mock copy from
+        `GET /public/collaboration-page` (mock copy from
         `~/data/pages/collaboration` or local assets). The breadcrumb is
         route-driven (`~/utils/breadcrumbs`), so it is not marked. Remove the
         class from these nodes to restore the normal design.
@@ -374,7 +374,7 @@ const selectedCategory = ref(0)
 <style scoped>
 /*
  * DEBUG marker: red = this piece does NOT come from
- * `GET /shop/public/collaboration-page` (mock copy or a locally drawn asset).
+ * `GET /public/collaboration-page` (mock copy or a locally drawn asset).
  * `grep -n not-from-api` lists every marked node; delete the rule and the
  * class usages to restore the normal design.
  */

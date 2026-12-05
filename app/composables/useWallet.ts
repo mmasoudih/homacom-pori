@@ -99,8 +99,8 @@ function mapTransaction(row: ApiWalletTransaction): WalletTransaction {
 }
 
 /**
- * Wallet ledger + top-up (`GET /shop/wallet/transactions`,
- * `POST /shop/wallet/charge`).
+ * Wallet ledger + top-up (`GET /wallet/transactions`,
+ * `POST /wallet/charge`).
  *
  * The list is paginated with `data.items` + `data.pagination` (2026-11-02
  * envelope): `load()` fetches the first page and `loadMore()` keeps appending
@@ -138,7 +138,7 @@ export function useWallet() {
     pending.value = true
     try {
       const res = await api.get<ApiWalletTransaction[] | ApiList<ApiWalletTransaction>>(
-        '/shop/wallet/transactions',
+        '/wallet/transactions',
         { query: params() },
       )
       const { items, pagination } = listPayload<ApiWalletTransaction>(res.data)
@@ -177,7 +177,7 @@ export function useWallet() {
    * gateway callback, so refresh the profile/ledger on return.
    */
   async function charge(input: WalletChargeInput): Promise<GatewayRedirect> {
-    const res = await api.post<GatewayRedirect>('/shop/wallet/charge', {
+    const res = await api.post<GatewayRedirect>('/wallet/charge', {
       amount: Math.ceil(input.amount),
       payment_method_id: Number(input.paymentMethodId),
       device: input.device ?? detectDevice(),

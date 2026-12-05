@@ -2,7 +2,7 @@
 import type { ContactPopupEntry } from '~/composables/useShopContent'
 
 /**
- * Floating support widget fed by `GET /shop/public/contact` (`contact_popup`).
+ * Floating support widget fed by `GET /public/contact` (`contact_popup`).
  * Rendered only when `contact_popup_status === "enable"` and the array is not
  * empty; unknown/malformed entries collapse to nothing in the composable.
  */

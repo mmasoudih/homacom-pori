@@ -1,6 +1,6 @@
 import { ApiError } from '~/composables/useApi'
 
-/** Channels accepted by `POST /shop/products/{slug}/notify`. */
+/** Channels accepted by `POST /products/{slug}/notify`. */
 export type NotifyChannel = 'sms' | 'email' | 'both'
 
 export interface NotifyProductInput {
@@ -21,7 +21,7 @@ export interface ProductNotifyRecord {
 }
 
 /**
- * "Notify me when back in stock" (`POST /shop/products/{slug}/notify`).
+ * "Notify me when back in stock" (`POST /products/{slug}/notify`).
  *
  * Contacts always come from the user profile — the request only picks the
  * channel. The endpoint is idempotent: repeating it updates the pending row.
@@ -34,7 +34,7 @@ export function useProductNotify() {
     if (input.stockId) body.stock_id = input.stockId
 
     const res = await api.post<ProductNotifyRecord>(
-      `/shop/products/${encodeURIComponent(input.slug)}/notify`,
+      `/products/${encodeURIComponent(input.slug)}/notify`,
       body,
     )
 

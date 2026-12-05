@@ -56,7 +56,7 @@ watch(
 
     loadingContacts.value = true
     try {
-      const res = await api.get<ApiContact>('/shop/user/profile/me')
+      const res = await api.get<ApiContact>('/user/profile/me')
       contacts.value = {
         mobile: res.data?.mobile ?? '',
         email: res.data?.email ?? '',

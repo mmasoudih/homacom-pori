@@ -36,7 +36,7 @@ const filteredItems = computed(() => {
     <main class="flex flex-col items-center pb-16">
       <!--
         DEBUG: `.not-from-api` paints red everything that does NOT come from
-        `GET /shop/faqs` (page copy from `~/data/pages/faq`, hardcoded labels,
+        `GET /faqs` (page copy from `~/data/pages/faq`, hardcoded labels,
         local SVG assets). The breadcrumb is route-driven
         (`~/utils/breadcrumbs`), so it is not marked. Remove the class from
         these nodes to restore the design.
@@ -119,7 +119,7 @@ const filteredItems = computed(() => {
 
 <style scoped>
 /**
- * DEBUG marker: red = this piece does NOT come from `GET /shop/faqs`
+ * DEBUG marker: red = this piece does NOT come from `GET /faqs`
  * (mock copy, a hardcoded label or a locally drawn asset).
  * `grep -n "not-from-api\|faq-chips"` lists every marked node; delete the rules
  * and the class usages to restore the normal design.

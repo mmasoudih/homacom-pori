@@ -112,10 +112,10 @@ async function submit() {
     }
 
     if (props.commentId) {
-      await api.put(`/shop/user/comments/${encodeURIComponent(props.commentId)}`, body)
+      await api.put(`/user/comments/${encodeURIComponent(props.commentId)}`, body)
     }
     else if (props.productId) {
-      await api.post('/shop/user/comments', {
+      await api.post('/user/comments', {
         ...body,
         relate_to: props.relateTo,
         relate_id: props.productId,

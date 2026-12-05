@@ -43,7 +43,7 @@ watch(searchQuery, () => {
     <main class="flex flex-col items-center pb-16">
       <!--
         DEBUG: `.not-from-api` paints red everything that does NOT come from
-        `GET /shop/brands` — that endpoint only returns the brand titles, their
+        `GET /brands` — that endpoint only returns the brand titles, their
         Latin names and logo URLs, so the page title/subtitle, the search
         placeholder and the CEO band are mock. The breadcrumb is route-driven
         (see `~/utils/breadcrumbs`), so it is not marked. Remove the class from
@@ -124,7 +124,7 @@ watch(searchQuery, () => {
 
 <style scoped>
 /**
- * DEBUG marker: red = this piece does NOT come from `GET /shop/brands`
+ * DEBUG marker: red = this piece does NOT come from `GET /brands`
  * (mock copy from `~/data/pages/brands`, a hardcoded label or a locally drawn
  * asset).
  * `grep -n "not-from-api"` lists every marked node; delete the classes and this

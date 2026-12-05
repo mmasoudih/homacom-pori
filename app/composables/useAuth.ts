@@ -110,7 +110,7 @@ export function useAuth() {
    * Persist the session from a login/verify response.
    *
    * `authUser` only keeps the non-sensitive display fields; the profile is
-   * re-hydrated from `/shop/user/profile/me`.
+   * re-hydrated from `/user/profile/me`.
    */
   const setSession = (tokenValue: string, user?: AuthUser | null) => {
     token.value = tokenValue

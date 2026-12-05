@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { aboutPage } from '~/data/pages/about'
 
-// Live copy from `GET /shop/public/about`; the designed page stays as the
+// Live copy from `GET /public/about`; the designed page stays as the
 // fallback (and as the hero/sections above the API article).
 const { about } = useAboutPage()
 
@@ -30,7 +30,7 @@ useHead(() => ({
 
     <!--
       DEBUG: `.not-from-api` paints red everything that does NOT come from
-      `GET /shop/public/about` — that endpoint only returns the article body
+      `GET /public/about` — that endpoint only returns the article body
       (`about_us`), a link (`about_us_link`, currently `{URL}`) and a meta
       description, so the hero card and the article above the live paragraph
       are mock. The breadcrumb is route-driven (`~/utils/breadcrumbs`), so it is
@@ -155,7 +155,7 @@ useHead(() => ({
 
 <style scoped>
 /**
- * DEBUG marker: red = this piece does NOT come from `GET /shop/public/about`
+ * DEBUG marker: red = this piece does NOT come from `GET /public/about`
  * (mock copy from `~/data/pages/about`, a hardcoded label or a locally drawn
  * asset).
  * `grep -n "not-from-api"` lists every marked node; delete the classes and this

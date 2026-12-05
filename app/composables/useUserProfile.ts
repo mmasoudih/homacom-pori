@@ -162,8 +162,8 @@ export function useUserProfile() {
     async () => {
       try {
         const [profileRes, legalRes] = await Promise.allSettled([
-          api.get<ApiProfile>('/shop/user/profile/me'),
-          api.get<ApiLegalInfo>('/shop/user/profile/legal-information'),
+          api.get<ApiProfile>('/user/profile/me'),
+          api.get<ApiLegalInfo>('/user/profile/legal-information'),
         ])
 
         if (profileRes.status !== 'fulfilled' || !profileRes.value.data) return null
@@ -196,7 +196,7 @@ export function useUserProfile() {
   }
 
   async function saveName(payload: { firstName: string, lastName: string }) {
-    await api.put('/shop/user/profile/base-information', {
+    await api.put('/user/profile/base-information', {
       fname: payload.firstName,
       lname: payload.lastName,
     })
@@ -206,13 +206,13 @@ export function useUserProfile() {
   }
 
   async function saveEmail(payload: { email: string }) {
-    await api.put('/shop/user/profile/email', { email: payload.email })
+    await api.put('/user/profile/email', { email: payload.email })
     updateData({ email: payload.email })
     profile.value.email = payload.email
   }
 
   async function saveNationalId(payload: { nationalId: string }) {
-    await api.put('/shop/user/profile/national-code', { code_melli: payload.nationalId })
+    await api.put('/user/profile/national-code', { code_melli: payload.nationalId })
     updateData({ code_melli: payload.nationalId })
     profile.value.nationalId = payload.nationalId
   }
@@ -224,7 +224,7 @@ export function useUserProfile() {
 
     if (year && month && day) {
       const birthday = jalaliToIso(year, month, day)
-      await api.put('/shop/user/profile/birthday', { birthday })
+      await api.put('/user/profile/birthday', { birthday })
       updateData({ birthday })
       profile.value.birthYear = payload.year
       profile.value.birthMonth = payload.month
@@ -234,7 +234,7 @@ export function useUserProfile() {
   }
 
   async function saveCompany(payload: LegalInfo) {
-    const res = await api.put<ApiLegalInfo>('/shop/user/profile/legal-information', {
+    const res = await api.put<ApiLegalInfo>('/user/profile/legal-information', {
       company_establishment_date: payload.establishmentDate || null,
       company_name: payload.organizationName,
       company_register_id: payload.registrationId,
@@ -260,7 +260,7 @@ export function useUserProfile() {
       bank_card_number?: string | null
       bank_shaba_number?: string | null
       avatar?: string | null
-    }>('/shop/user/profile/bank-information', {
+    }>('/user/profile/bank-information', {
       bank_card_number: card || null,
       bank_shaba_number: sheba || null,
     })
@@ -277,7 +277,7 @@ export function useUserProfile() {
     const form = new FormData()
     form.append('avatar', file)
 
-    const res = await api.post<{ avatar?: string | null }>('/shop/user/profile/avatar', form)
+    const res = await api.post<{ avatar?: string | null }>('/user/profile/avatar', form)
     const avatar = res.data?.avatar ?? null
     updateData({ avatar })
     profile.value.avatar = avatar ? resolveMediaUrl(avatar, apiBase) : undefined
@@ -285,18 +285,18 @@ export function useUserProfile() {
   }
 
   async function removeAvatar() {
-    const res = await api.del('/shop/user/profile/avatar')
+    const res = await api.del('/user/profile/avatar')
     updateData({ avatar: null })
     profile.value.avatar = undefined
     return res
   }
 
   async function requestPasswordCode() {
-    await api.post('/shop/user/profile/reset-password/send-code')
+    await api.post('/user/profile/reset-password/send-code')
   }
 
   async function savePassword(payload: { code: string, password: string }) {
-    await api.post('/shop/user/profile/reset-password', {
+    await api.post('/user/profile/reset-password', {
       active_code: toEnglishDigits(payload.code),
       password: payload.password,
       password_confirmation: payload.password,

@@ -12,7 +12,7 @@ export interface BranchInfo {
   images: string[]
 }
 
-/** Live page copy (`GET /shop/public/branch-page`), designed copy as fallback. */
+/** Live page copy (`GET /public/branch-page`), designed copy as fallback. */
 export interface BranchPageData {
   title: string
   subtitle: string

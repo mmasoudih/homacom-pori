@@ -51,7 +51,7 @@ export interface DeliveryDay {
   weekdayEn: string
 }
 
-/** A 30-minute delivery slot from `GET /api/shop/public/delivery-periods`. */
+/** A 30-minute delivery slot from `GET /api/public/delivery-periods`. */
 export interface DeliveryPeriod {
   id: string
   /** English weekday name, or `''` for the designed fallback slots. */

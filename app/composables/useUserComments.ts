@@ -45,7 +45,7 @@ export function useUserComments() {
   async function load() {
     loading.value = true
     try {
-      const res = await api.get<ApiUserComment[]>('/shop/user/comments', {
+      const res = await api.get<ApiUserComment[]>('/user/comments', {
         query: { 'filters[per_page]': 100 },
       })
       const comments = res.data ?? []
@@ -81,7 +81,7 @@ export function useUserComments() {
   }
 
   async function remove(id: string) {
-    await api.del(`/shop/user/comments/${encodeURIComponent(id)}`)
+    await api.del(`/user/comments/${encodeURIComponent(id)}`)
     mine.value = mine.value.filter(comment => comment.id !== id)
     pending.value = pending.value.filter(comment => comment.id !== id)
   }
@@ -102,7 +102,7 @@ export function useCommentReaction() {
 
   async function react(commentId: string | number, type: 'up' | 'down') {
     const res = await api.post<CommentReactionResult>(
-      `/shop/user/comments/${encodeURIComponent(String(commentId))}/reaction`,
+      `/user/comments/${encodeURIComponent(String(commentId))}/reaction`,
       { type },
     )
     return res.data

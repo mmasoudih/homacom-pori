@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ *
- * Wallet ledger (`GET /shop/wallet/transactions`)
+ * Wallet ledger (`GET /wallet/transactions`)
  * ------------------------------------------------------------------ */
 
 export type WalletDirection = 'in' | 'out' | 'in_out'

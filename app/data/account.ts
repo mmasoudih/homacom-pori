@@ -8,7 +8,7 @@ export interface LegalInfo {
   city: string
   province: string
   postalAddress: string
-  /** Backend ids used by `PUT /shop/user/profile/legal-information`. */
+  /** Backend ids used by `PUT /user/profile/legal-information`. */
   stateId?: number
   cityId?: number
   /** Gregorian `YYYY-MM-DD` (`company_establishment_date`). */

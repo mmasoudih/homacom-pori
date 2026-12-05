@@ -30,7 +30,7 @@ useHead({
   title: 'تماس با ما | هماکام',
 })
 
-// Live contact details (`GET /shop/public/contact`); the designed copy is the
+// Live contact details (`GET /public/contact`); the designed copy is the
 // fallback for every missing/null setting.
 const { contact } = useContactPage()
 
@@ -110,7 +110,7 @@ const onSubmit = handleSubmit(async (values) => {
   const contactValue = normalizeContact(values.contact)
 
   try {
-    const res = await api.post<{ id?: number }>('/shop/contact-us', {
+    const res = await api.post<{ id?: number }>('/contact-us', {
       full_name: values.name.trim(),
       ...(isEmail(contactValue) ? { email: contactValue } : { mobile: contactValue }),
       title: values.subject,
@@ -144,7 +144,7 @@ const onSubmit = handleSubmit(async (values) => {
 
     <!--
       DEBUG: `.not-from-api` paints red everything that does NOT come from
-      `GET /shop/public/contact` — that endpoint only returns tel, mobile,
+      `GET /public/contact` — that endpoint only returns tel, mobile,
       email, address, socials and the popup, so all page copy, form labels and
       local assets are mock. The breadcrumb is route-driven
       (`~/utils/breadcrumbs`), so it is not marked. Remove the class from these
@@ -372,7 +372,7 @@ const onSubmit = handleSubmit(async (values) => {
         </section>
       </div>
 
-      <!-- Message form: the submit goes to `POST /shop/contact-us`, but every
+      <!-- Message form: the submit goes to `POST /contact-us`, but every
            label, placeholder and option below is mock copy -->
       <section class="mt-5 w-full max-w-[903px] rounded-[16px] border border-T-400 bg-T-50 p-5 lg:mt-3 lg:p-8">
         <UiTypography as="h2" size="lg" weight="bold" color="default" class="not-from-api">{{ contactPage.form.title }}</UiTypography>
@@ -505,7 +505,7 @@ const onSubmit = handleSubmit(async (values) => {
 
 <style scoped>
 /**
- * DEBUG marker: red = this piece does NOT come from `GET /shop/public/contact`
+ * DEBUG marker: red = this piece does NOT come from `GET /public/contact`
  * (mock copy, a hardcoded label/placeholder or a locally drawn asset).
  * Amber = hardcoded copy or a dead control sitting on the brand red surface,
  * where a red tint would be invisible.

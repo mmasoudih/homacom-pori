@@ -8,7 +8,7 @@ import { useShopOptions } from '~/composables/useShopOptions'
 
 /**
  * Offline `bank_transfer` payment: the shop's bank accounts, then the receipt
- * upload (`POST /shop/order/{invoice}/bank-transfer`, 2026-11-09).
+ * upload (`POST /order/{invoice}/bank-transfer`, 2026-11-09).
  *
  * One submission per invoice — once `order.bankTransfer` is set (or the upload
  * succeeded) the form is replaced by the "waiting for review" state.

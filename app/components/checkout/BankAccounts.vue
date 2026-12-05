@@ -5,7 +5,7 @@ import type { BankAccount } from '~/composables/useShopOptions'
 
 /**
  * Shop bank accounts for the offline `bank_transfer` method
- * (`GET /shop/public/payment-methods` → `bank_accounts`).
+ * (`GET /public/payment-methods` → `bank_accounts`).
  *
  * The customer wires the money outside the shop and uploads the receipt from
  * the order page, so every value is copyable and shown LTR.

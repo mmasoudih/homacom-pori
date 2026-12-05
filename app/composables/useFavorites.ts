@@ -63,7 +63,7 @@ export function useFavorites() {
   async function load() {
     pending.value = true
     try {
-      const res = await api.get<ApiFavorite[]>('/shop/user/favorite', {
+      const res = await api.get<ApiFavorite[]>('/user/favorite', {
         query: { 'filters[relate_to]': 'product' },
       })
       const records = (res.data ?? []).filter(record => record.relate_to === 'product')
@@ -81,7 +81,7 @@ export function useFavorites() {
   /** Toggle a product favorite. The endpoint flips the current state. */
   async function toggle(productId: string | number) {
     const id = Number(productId)
-    const res = await api.post<{ added: boolean }>('/shop/user/favorite', {
+    const res = await api.post<{ added: boolean }>('/user/favorite', {
       relate_to: 'product',
       relate_id: id,
     })

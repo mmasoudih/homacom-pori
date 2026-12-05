@@ -178,7 +178,7 @@ const landingFallbackPosts: BlogPost[] = landingBlogPosts.map(post => ({
 /**
  * Landing «وبلاگ» row.
  *
- * `GET /shop/blogs` returns the front-page payload (`lastPosts` + one block per
+ * `GET /blogs` returns the front-page payload (`lastPosts` + one block per
  * category). The landing strip only needs the newest cards, so the first
  * `limit` posts are mapped to card view models and the designed placeholders
  * are kept as the default whenever the API is empty or unreachable.
@@ -192,7 +192,7 @@ export function useLandingBlogPosts(limit = 4) {
     'landing-blog-posts',
     async () => {
       try {
-        const res = await api.get<ApiBlogHome>('/shop/blogs', { skipAuth: true })
+        const res = await api.get<ApiBlogHome>('/blogs', { skipAuth: true })
         const posts = (res.data?.lastPosts ?? [])
           .map(post => mapPost(post, apiBase))
           .filter(post => post.title)
@@ -219,7 +219,7 @@ export function useBlogHome() {
     'shop-blog-home',
     async () => {
       try {
-        const res = await api.get<ApiBlogHome>('/shop/blogs', { skipAuth: true })
+        const res = await api.get<ApiBlogHome>('/blogs', { skipAuth: true })
         const latest = (res.data?.lastPosts ?? []).map(post => mapPost(post, apiBase))
         const categories = res.data?.categories ?? []
 
@@ -272,7 +272,7 @@ export function useBlogCategory(slug: Ref<string>, page: Ref<number>) {
     async () => {
       try {
         const res = await api.get<ApiBlogCollection>(
-          `/shop/blogs/category/${encodeURIComponent(slug.value)}`,
+          `/blogs/category/${encodeURIComponent(slug.value)}`,
           { query: { 'filters[page]': page.value, 'filters[per_page]': 16 }, skipAuth: true },
         )
         const items = res.data?.items ?? []
@@ -281,7 +281,7 @@ export function useBlogCategory(slug: Ref<string>, page: Ref<number>) {
         let title = items[0]?.categories?.find(category => category.slug === slug.value)?.title
         if (!title) {
           try {
-            const categories = await api.get<ApiBlogCategoryRef[]>('/shop/public/blog-category', { skipAuth: true })
+            const categories = await api.get<ApiBlogCategoryRef[]>('/public/blog-category', { skipAuth: true })
             title = categories.data?.find(category => category.slug === slug.value)?.title
           }
           catch {
@@ -368,14 +368,14 @@ export function useBlogPost(slug: Ref<string>, categorySlug: Ref<string>) {
     () => `shop-blog-post-${slug.value}`,
     async () => {
       try {
-        const res = await api.get<ApiBlogDetail>(`/shop/blogs/${encodeURIComponent(slug.value)}`, { skipAuth: true })
+        const res = await api.get<ApiBlogDetail>(`/blogs/${encodeURIComponent(slug.value)}`, { skipAuth: true })
         if (!res.data?.post) throw new Error('not found')
 
         const article = mapArticle(res.data.post, apiBase)
         if (!article.categorySlug) article.categorySlug = categorySlug.value
 
         try {
-          const commentsPath = `/shop/blogs/${encodeURIComponent(String(res.data.post.id))}/comments`
+          const commentsPath = `/blogs/${encodeURIComponent(String(res.data.post.id))}/comments`
           const query = { 'filters[per_page]': 100 }
 
           // Send the bearer token so the thread includes the viewer's own

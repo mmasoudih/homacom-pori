@@ -13,7 +13,7 @@ import {
 } from '~/data/checkout'
 import { resolveMediaUrl } from '~/utils/media'
 
-/** `GET /api/shop/public/shipping-methods` row. */
+/** `GET /api/public/shipping-methods` row. */
 interface ApiShippingMethod {
   id: number
   title: string
@@ -26,7 +26,7 @@ interface ApiShippingMethod {
   type?: 'postal' | 'present' | 'delivery' | 'in-person' | null
 }
 
-/** `GET /api/shop/public/delivery-periods` row. */
+/** `GET /api/public/delivery-periods` row. */
 interface ApiDeliveryPeriod {
   id: number
   day: string
@@ -52,7 +52,7 @@ interface ApiBankAccount {
   sort?: number | null
 }
 
-/** `GET /api/shop/public/payment-methods` row (`PaymentMethodResource`). */
+/** `GET /api/public/payment-methods` row (`PaymentMethodResource`). */
 interface ApiPaymentMethod {
   id: number
   key: string
@@ -223,7 +223,7 @@ const EMPTY_OPTIONS: ShopOptionsPayload = { shipping: [], periods: [], payments:
 
 /**
  * Shipping methods, delivery slots and payment methods
- * (`GET /api/shop/public/…`), shared by the cart/checkout screens.
+ * (`GET /api/public/…`), shared by the cart/checkout screens.
  *
  * The designed arrays in `~/data/checkout` stay as a fallback so the checkout
  * screen still renders when the API is unreachable.
@@ -237,9 +237,9 @@ export function useShopOptions() {
     'shop-options',
     async () => {
       const [shipping, periods, payments] = await Promise.allSettled([
-        api.get<ApiShippingMethod[]>('/shop/public/shipping-methods'),
-        api.get<ApiDeliveryPeriod[]>('/shop/public/delivery-periods'),
-        api.get<ApiPaymentMethod[]>('/shop/public/payment-methods'),
+        api.get<ApiShippingMethod[]>('/public/shipping-methods'),
+        api.get<ApiDeliveryPeriod[]>('/public/delivery-periods'),
+        api.get<ApiPaymentMethod[]>('/public/payment-methods'),
       ])
 
       return {
