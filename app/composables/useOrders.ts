@@ -36,14 +36,15 @@ interface ApiOrderItem {
   status?: string | null
   stock?: {
     id?: number | null
-    img?: string | null
     color?: { title?: string | null, code?: string | null } | null
     warranty?: { title?: string | null } | null
-    property?: { title?: string | null } | null
   } | null
+  /** `ProductResource` subset echoed on the row. */
   product?: {
     id?: number | null
     title?: string | null
+    title_en?: string | null
+    product_code?: string | null
     slug?: string | null
     img?: string | null
   } | null
@@ -257,11 +258,11 @@ function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
   return {
     id: String(item.id),
     title: item.product_title ?? product?.title ?? '',
-    image: resolveMediaUrl(product?.img ?? stock?.img, apiBase) || FALLBACK_IMAGE,
+    image: resolveMediaUrl(product?.img, apiBase) || FALLBACK_IMAGE,
     color: titleOf(color),
     colorHex: color?.code ?? '#d4d4d8',
-    warranty: titleOf(stock?.warranty ?? stock?.property),
-    productCode: product?.slug ?? (product?.id != null ? String(product.id) : ''),
+    warranty: titleOf(stock?.warranty),
+    productCode: product?.product_code ?? product?.slug ?? (product?.id != null ? String(product.id) : ''),
     quantity: num(item.count),
     price: num(item.customer_price),
     insurance: item.insurance
@@ -401,12 +402,12 @@ function mapReferItem(item: ApiReferItem, orderItems: ApiOrderItem[], apiBase: s
     id: String(item.id),
     title: match?.product_title ?? match?.product?.title ?? '',
     image: resolveMediaUrl(
-      match?.product?.img ?? match?.stock?.img,
+      match?.product?.img,
       apiBase,
     ) || FALLBACK_IMAGE,
     color: titleOf(color),
     colorHex: color?.code ?? '#d4d4d8',
-    warranty: titleOf(match?.stock?.warranty ?? match?.stock?.property),
+    warranty: titleOf(match?.stock?.warranty),
     quantity: num(item.count ?? match?.count) || 1,
     amount: num(item.price),
     status: mapReferItemStatus(text(item.step)),
