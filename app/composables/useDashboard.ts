@@ -13,7 +13,7 @@ export interface DashboardAggregates {
   ticketsAwaitingReply: number
 }
 
-/** One row of `data.last_visited_product` (2026-11-03). */
+/** One row of `data.last_visited_products` (2026-12 contract). */
 export interface RecentlyViewedProduct {
   product: Product
   /** Raw `last_visited_at` (`Y-m-d H:i:s`). */
@@ -49,15 +49,12 @@ interface ApiVisited {
 }
 
 interface ApiDashboard {
-  cancelled_invoices?: number | string | null
-  in_progress_invoices?: number | string | null
-  other_invoices?: number | string | null
+  cancelled_orders?: number | string | null
+  in_progress_orders?: number | string | null
+  other_orders?: number | string | null
   tickets_awaiting_reply?: number | string | null
-  /**
-   * Singular key, array value (≤3, newest first). `null` when the user has not
-   * visited anything yet.
-   */
-  last_visited_product?: ApiVisited[] | null
+  /** Plural key, array value (≤3, newest first); `null` when empty. */
+  last_visited_products?: ApiVisited[] | null
 }
 
 interface DashboardData {
@@ -80,7 +77,7 @@ function num(value: unknown): number {
 }
 
 /**
- * `last_visited_product[]` → the shared product card model.
+ * `last_visited_products[]` → the shared product card model.
  *
  * The row carries the full `ProductResource` plus a `cheapest_stock`; the
  * struck-through price is derived from the percentage discount, exactly like
@@ -119,7 +116,7 @@ function mapRecentlyViewed(row: ApiVisited, apiBase: string): RecentlyViewedProd
 }
 
 /**
- * Customer dashboard (`GET /shop/user/dashboard`).
+ * Customer dashboard (`GET /user/dashboard`).
  *
  * One shared, keyed request so the cards and the "recently viewed" row agree.
  * A failed request keeps the zeros/empty row instead of blocking the page.
@@ -133,18 +130,18 @@ export function useDashboard() {
     'user-dashboard',
     async () => {
       try {
-        const res = await api.get<ApiDashboard>('/shop/user/dashboard')
+        const res = await api.get<ApiDashboard>('/user/dashboard')
         const row = res.data
         if (!row) return EMPTY_DATA
 
         return {
           aggregates: {
-            cancelledInvoices: num(row.cancelled_invoices),
-            inProgressInvoices: num(row.in_progress_invoices),
-            otherInvoices: num(row.other_invoices),
+            cancelledInvoices: num(row.cancelled_orders),
+            inProgressInvoices: num(row.in_progress_orders),
+            otherInvoices: num(row.other_orders),
             ticketsAwaitingReply: num(row.tickets_awaiting_reply),
           },
-          recentlyViewed: (row.last_visited_product ?? [])
+          recentlyViewed: (row.last_visited_products ?? [])
             .map(item => mapRecentlyViewed(item, apiBase))
             .filter((item): item is RecentlyViewedProduct => !!item)
             .slice(0, 3),

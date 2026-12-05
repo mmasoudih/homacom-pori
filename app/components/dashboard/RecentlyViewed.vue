@@ -2,7 +2,7 @@
 import { IconChevronLeft } from '@tabler/icons-vue'
 import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel'
 
-// `GET /shop/user/dashboard` → `data.last_visited_product[]` (2026-11-03).
+// `GET /user/dashboard` → `data.last_visited_products[]` (2026-12 contract).
 // The section disappears for a user who has not viewed anything yet.
 const { recentlyViewed } = useDashboard()
 </script>

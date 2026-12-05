@@ -89,20 +89,20 @@ export function useStates() {
   return { states, pending, error, refresh }
 }
 
-/** Cities of a state (`filters[parent_id]`). */
-export function useCities(parentId: Ref<number | null>) {
+/** Cities of a state (`filters[state_id]`). */
+export function useCities(stateId: Ref<number | null>) {
   const api = useApi()
 
   const { data: cities, pending, error, refresh } = useAsyncData<LocateOption[]>(
-    () => `shop-address-cities-${parentId.value ?? 'none'}`,
+    () => `shop-address-cities-${stateId.value ?? 'none'}`,
     async () => {
-      if (!parentId.value) return []
+      if (!stateId.value) return []
       const res = await api.get<ApiLocate[]>('/address/cities', {
-        query: { 'filters[parent_id]': parentId.value },
+        query: { 'filters[state_id]': stateId.value },
       })
       return (res.data ?? []).map(mapLocate)
     },
-    { watch: [parentId], default: () => [] },
+    { watch: [stateId], default: () => [] },
   )
 
   return { cities, pending, error, refresh }
@@ -118,7 +118,7 @@ export function useUserAddresses() {
   async function load() {
     pending.value = true
     try {
-      const res = await api.get<ApiAddress[]>('/shop/user/address')
+      const res = await api.get<ApiAddress[]>('/user/address')
       addresses.value = (res.data ?? []).map(mapAddress)
     }
     finally {
@@ -128,20 +128,20 @@ export function useUserAddresses() {
   }
 
   async function create(payload: AddressInput) {
-    const res = await api.post<ApiAddress>('/shop/user/address', payload)
+    const res = await api.post<ApiAddress>('/user/address', payload)
     if (res.data) addresses.value = [...addresses.value, mapAddress(res.data)]
     return res
   }
 
   async function update(id: string, payload: AddressInput) {
-    const res = await api.put<ApiAddress>(`/shop/user/address/${id}`, payload)
+    const res = await api.put<ApiAddress>(`/user/address/${id}`, payload)
     if (res.data)
       addresses.value = addresses.value.map(item => (item.id === id ? mapAddress(res.data!) : item))
     return res
   }
 
   async function remove(id: string) {
-    await api.del(`/shop/user/address/${id}`)
+    await api.del(`/user/address/${id}`)
     addresses.value = addresses.value.filter(item => item.id !== id)
   }
 

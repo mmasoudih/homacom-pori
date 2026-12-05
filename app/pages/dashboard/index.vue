@@ -16,7 +16,7 @@ useHead({
         <div class="flex min-w-0 flex-1 flex-col gap-6">
           <DashboardOrderStats />
 
-          <!-- Recently viewed (`last_visited_product`, 2026-11-03) -->
+          <!-- Recently viewed (`last_visited_products`, 2026-12 contract) -->
           <DashboardRecentlyViewed />
 
           <!-- Mobile profile + account menu -->

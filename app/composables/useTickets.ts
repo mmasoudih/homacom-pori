@@ -32,11 +32,9 @@ interface ApiTicket {
   id: number
   subject: string
   department?: ApiDepartment | null
-  /** Enum object now; the flat string is kept for older payloads. */
+  /** Enum object (`{ value, label }`) since the 2026-12 contract. */
   priority?: ApiEnum | string | null
-  priority_fa?: string | null
   status?: ApiEnum | string | null
-  status_fa?: string | null
   created_at?: string | null
   messages?: ApiTicketMessage[]
   supporter?: { id?: number | null } | null
@@ -103,9 +101,9 @@ function mapTicket(ticket: ApiTicket): Ticket {
     subject: ticket.subject,
     department: ticket.department?.title ?? '',
     status: mapStatus(ticket.status),
-    statusLabel: enumLabel(ticket.status) || ticket.status_fa || undefined,
+    statusLabel: enumLabel(ticket.status) || undefined,
     priority: enumValue(ticket.priority) || undefined,
-    priorityLabel: enumLabel(ticket.priority) || ticket.priority_fa || undefined,
+    priorityLabel: enumLabel(ticket.priority) || undefined,
     date: formatDate(ticket.created_at),
     messages: (ticket.messages ?? []).map(message => mapMessage(message, supporterId)),
   }
@@ -118,7 +116,7 @@ export function useTicketDepartments() {
   const loaded = ref(false)
 
   async function load() {
-    const res = await api.get<ApiDepartment[]>('/shop/user/ticket/departments')
+    const res = await api.get<ApiDepartment[]>('/user/ticket/departments')
     departments.value = (res.data ?? []).map(item => ({ id: item.id, title: item.title }))
     loaded.value = true
   }
@@ -136,7 +134,7 @@ export function useTickets() {
   async function load() {
     pending.value = true
     try {
-      const res = await api.get<ApiTicket[] | ApiList<ApiTicket>>('/shop/user/ticket', {
+      const res = await api.get<ApiTicket[] | ApiList<ApiTicket>>('/user/ticket', {
         query: { 'filters[per_page]': 100 },
       })
       tickets.value = listPayload<ApiTicket>(res.data).items.map(mapTicket)
@@ -165,13 +163,13 @@ export function useTickets() {
       body = form
     }
 
-    const res = await api.post<ApiTicket>('/shop/user/ticket', body)
+    const res = await api.post<ApiTicket>('/user/ticket', body)
     if (res.data) tickets.value = [mapTicket(res.data), ...tickets.value]
     return res
   }
 
   async function close(id: string) {
-    await api.post(`/shop/user/ticket/${encodeURIComponent(id)}/close`)
+    await api.post(`/user/ticket/${encodeURIComponent(id)}/close`)
     tickets.value = tickets.value.map(ticket =>
       ticket.id === id ? { ...ticket, status: 'closed' } : ticket,
     )
@@ -190,7 +188,7 @@ export function useTicketDetail(id: Ref<string>) {
   async function load() {
     pending.value = true
     try {
-      const res = await api.get<ApiTicket>(`/shop/user/ticket/${encodeURIComponent(id.value)}`)
+      const res = await api.get<ApiTicket>(`/user/ticket/${encodeURIComponent(id.value)}`)
       ticket.value = res.data ? mapTicket(res.data) : undefined
     }
     catch {
@@ -207,12 +205,12 @@ export function useTicketDetail(id: Ref<string>) {
     form.append('content', content)
     if (file) form.append('file', file)
 
-    await api.post(`/shop/user/ticket/${encodeURIComponent(id.value)}/reply`, form)
+    await api.post(`/user/ticket/${encodeURIComponent(id.value)}/reply`, form)
     await load()
   }
 
   async function close() {
-    await api.post(`/shop/user/ticket/${encodeURIComponent(id.value)}/close`)
+    await api.post(`/user/ticket/${encodeURIComponent(id.value)}/close`)
     if (ticket.value) ticket.value = { ...ticket.value, status: 'closed' }
   }
 

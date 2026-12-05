@@ -15,7 +15,7 @@ const statHref: Record<OrderStatTone, string> = {
   returned: '/dashboard/orders?tab=returned',
 }
 
-// `GET /shop/user/dashboard` — one aggregate request instead of paging the
+// `GET /user/dashboard` — one aggregate request instead of paging the
 // whole order list and counting client-side.
 const { aggregates } = useDashboard()
 

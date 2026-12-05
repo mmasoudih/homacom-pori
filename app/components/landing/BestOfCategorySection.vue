@@ -36,7 +36,7 @@ const { data: groups } = await useAsyncData('landing-best-of', async () => {
     // `filters[categories][]` now accepts real category ids (including child
     // categories), so every panel gets its own pool.
     const pools = await Promise.allSettled(
-      roots.map(root => fetchList('', 3, 'more_invoice', {
+      roots.map(root => fetchList('', 3, 'more_order', {
         'filters[categories][]': [root.id],
       })),
     )

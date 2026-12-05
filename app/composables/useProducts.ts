@@ -132,11 +132,11 @@ export function useProductCatalog() {
     // without auth on a 401.
     let res
     try {
-      res = await api.get<{ items: ApiProductSummary[] }>('/shop/products', { query })
+      res = await api.get<{ items: ApiProductSummary[] }>('/products', { query })
     }
     catch (err) {
       if (err instanceof ApiError && err.status === 401)
-        res = await api.get<{ items: ApiProductSummary[] }>('/shop/products', { query, skipAuth: true })
+        res = await api.get<{ items: ApiProductSummary[] }>('/products', { query, skipAuth: true })
       else
         throw err
     }
@@ -213,7 +213,7 @@ export function useLandingProducts() {
       try {
         const [newestList, bestsellerList] = await Promise.all([
           fetchList('', 6, 'newest'),
-          fetchList('', 6, 'more_invoice'),
+          fetchList('', 6, 'more_order'),
         ])
         return {
           newest: newestList.map(toLandingCard),
