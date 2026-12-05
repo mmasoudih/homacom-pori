@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { Textarea } from '@/components/ui/textarea'
 import {
   IconCheck,
   IconChevronDown,

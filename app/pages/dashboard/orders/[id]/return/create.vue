@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { IconArrowRight, IconChevronDown, IconMinus, IconPlus, IconTrash } from '@tabler/icons-vue'
 import { toast } from 'vue-sonner'
+import { Textarea } from '@/components/ui/textarea'
 import { apiErrorMessage } from '~/composables/useApi'
 import type { ReferPayloadItem } from '~/composables/useOrders'
 import { returnReasons } from '~/data/orders'
