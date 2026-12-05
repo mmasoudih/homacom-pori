@@ -2,6 +2,7 @@ import type {
   CommentsSummary,
   FeatureRow,
   GalleryItem,
+  InsuranceOption,
   ProductComment,
   ProductDetail,
   ProductDetailColor,
@@ -47,7 +48,6 @@ interface ApiStock {
   is_default?: string | boolean | null
   color?: ApiColor | null
   warranty?: ApiWarranty | null
-  size?: { id: number, title: string, description?: string | null } | null
   store?: ApiStore | null
 }
 
@@ -98,6 +98,11 @@ interface ApiProduct {
   categories?: Array<{ id: number, title: string, slug?: string }>
   brand?: { id: number, title: string, title_en?: string | null } | null
   galleries?: Array<{ id: number, url: string, title?: string | null }>
+  /**
+   * Live detail field (undocumented in the OpenAPI spec). The row mirrors the
+   * cart's `insurance` object: `{ provider_id, title, price_percentage, price }`.
+   */
+  insurance_providers?: ApiInsuranceProvider[] | null
   size?: {
     length?: number | null
     width?: number | null
@@ -110,6 +115,15 @@ interface ApiProduct {
   suggested?: ApiSuggestedProduct[]
   unit?: string | null
   created_at?: string | null
+}
+
+interface ApiInsuranceProvider {
+  id: number
+  name?: string | null
+  label?: string | null
+  title?: string | null
+  price?: string | number | null
+  price_percentage?: string | number | null
 }
 
 interface ApiComment {
@@ -293,6 +307,18 @@ function mapProduct(api: ApiProduct, comments: ApiComment[], apiBase: string): P
   const colors = uniqueColors(stocks)
   const warrantyOptions = uniqueWarranties(stocks)
 
+  /**
+   * `insurance_providers[]` → the selector rows. The live row exposes either an
+   * absolute `price` or a `price_percentage` of the product price; when both
+   * are missing the row is still shown at 0 and the dialog flags the gap.
+   */
+  const insuranceOptions: InsuranceOption[] = (api.insurance_providers ?? []).map(provider => ({
+    id: String(provider.id),
+    name: provider.name ?? provider.title ?? provider.label ?? 'بیمه',
+    price: num(provider.price)
+      || Math.round((price * num(provider.price_percentage)) / 100),
+  }))
+
   const sellers: Seller[] = stocks.map(stock => ({
     id: `stock-${stock.id}`,
     stockId: stock.id,
@@ -386,6 +412,7 @@ function mapProduct(api: ApiProduct, comments: ApiComment[], apiBase: string): P
     availabilityText: inStockStocks.length ? `${totalQuantity} عدد در انبار` : 'ناموجود',
     colors: colors.length ? colors : base.colors,
     warrantyOptions: warrantyOptions.length ? warrantyOptions : base.warrantyOptions,
+    insuranceOptions,
     defaultWarrantyId: warrantyOptions[0]?.id ?? base.defaultWarrantyId,
     sellers: sellers.length ? sellers : base.sellers,
     seller: { label: 'فروشنده', name: sellers[0]?.name ?? base.seller.name },
@@ -417,7 +444,7 @@ export function useProductDetail(slug: Ref<string>) {
   const { data: product, pending, error, refresh } = useAsyncData<ProductDetail | undefined>(
     () => `shop-product-${slug.value}`,
     async () => {
-      const path = `/shop/products/${encodeURIComponent(slug.value)}`
+      const path = `/products/${encodeURIComponent(slug.value)}`
 
       let res
       try {
@@ -436,7 +463,7 @@ export function useProductDetail(slug: Ref<string>) {
 
       let comments: ApiComment[] = []
       try {
-        const commentsPath = `/shop/products/${res.data.id}/comments`
+        const commentsPath = `/products/${res.data.id}/comments`
 
         // Authenticated requests also return the viewer's own pending
         // comments; fall back to the anonymous thread on a stale token.

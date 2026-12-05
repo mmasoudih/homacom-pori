@@ -309,6 +309,12 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
           <p class="text-[13px] text-T-900">
             بیمه: <span class="text-[12px] text-T-700">({{ selectedInsuranceName || 'بدون بیمه' }})</span>
           </p>
+          <!-- contract-gap: insurance_providers (GET /products/{slug}) -->
+          <UiContractGap
+            v-if="!product.insuranceOptions.length"
+            field="insurance_providers"
+            note="product detail returned no policy rows"
+          />
           <div class="flex flex-col gap-2">
             <button
               v-for="option in product.insuranceOptions"

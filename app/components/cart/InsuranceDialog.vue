@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import type { CartItem } from '~/data/cart'
-import { cartInsuranceOptions } from '~/data/cart'
+import { Spinner } from '@/components/ui/spinner'
 
-const props = defineProps<{
-  open: boolean
-  item: CartItem | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    item: CartItem | null
+    /** Providers are being fetched from `GET /products/{slug}`. */
+    pending?: boolean
+  }>(),
+  { pending: false },
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -22,9 +27,11 @@ watch(
   { immediate: true },
 )
 
-const options = computed(() =>
-  props.item?.insuranceOptions?.length ? props.item.insuranceOptions : cartInsuranceOptions,
-)
+/**
+ * The cart line only carries the picked policy, so the full list comes from
+ * `GET /products/{slug}` (`insurance_providers`) — loaded by the cart page.
+ */
+const options = computed(() => props.item?.insuranceOptions ?? [])
 
 /** Bottom sheet on mobile, centred modal on desktop (same shell as the app's dialogs). */
 const dialogShell
@@ -64,41 +71,81 @@ function confirm() {
           پوشش بیمه مورد نظر خود را برای این کالا انتخاب کنید:
         </UiTypography>
 
-        <div class="flex flex-col gap-2.5" role="radiogroup" aria-label="انتخاب بیمه">
-          <button
-            v-for="option in options"
-            :key="option.id"
-            type="button"
-            role="radio"
-            :aria-checked="selectedId === option.id"
-            class="flex min-h-[67px] w-full items-center gap-3.5 rounded-[8px] border p-[9px_12px] text-start transition-colors lg:min-h-[69px]"
-            :class="selectedId === option.id ? 'border-R-300' : 'border-T-400 hover:border-T-500'"
-            @click="selectedId = option.id"
-          >
-            <!-- Exact radio artwork from the file (4px red ring / 1.5px grey ring). -->
-            <img
-              :src="selectedId === option.id
-                ? '/icons/cart/radio-selected.svg'
-                : '/icons/cart/radio-unselected.svg'"
-              alt=""
-              class="size-[18px] shrink-0"
-              aria-hidden="true"
-            >
-
-            <span class="flex min-w-0 flex-1 flex-col gap-2">
-              <UiTypography as="span" size="mdLg" weight="medium">{{ option.name }}</UiTypography>
-              <CartPrice
-                size="sm"
-                class="self-start"
-                :price="option.price"
-                :old-price="option.oldPrice"
-                :discount="option.discount"
-              />
-            </span>
-
-            <img src="/icons/cart/insurance-info.svg" alt="" class="size-4 shrink-0 lg:size-[18px]">
-          </button>
+        <div v-if="pending" class="flex min-h-[120px] items-center justify-center gap-2 text-T-600">
+          <Spinner class="size-4" />
+          <UiTypography as="span" size="md">در حال دریافت گزینه‌های بیمه…</UiTypography>
         </div>
+
+        <template v-else>
+          <!-- contract-gap: insurance_providers (GET /products/{slug}) -->
+          <div
+            v-if="!options.length"
+            class="flex flex-col items-start gap-2 rounded-[8px] border border-dashed border-red-400 bg-red-50 p-3"
+          >
+            <UiContractGap
+              field="insurance_providers"
+              note="policy rows are missing for this product"
+            />
+            <UiTypography as="p" size="sm" color="muted">
+              گزینه‌های بیمه برای این کالا از سمت سرور ارسال نشده است.
+            </UiTypography>
+          </div>
+
+          <div v-else class="flex flex-col gap-2.5" role="radiogroup" aria-label="انتخاب بیمه">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="selectedId === null"
+              class="flex min-h-[52px] w-full items-center gap-3.5 rounded-[8px] border p-[9px_12px] text-start transition-colors"
+              :class="selectedId === null ? 'border-R-300' : 'border-T-400 hover:border-T-500'"
+              @click="selectedId = null"
+            >
+              <img
+                :src="selectedId === null
+                  ? '/icons/cart/radio-selected.svg'
+                  : '/icons/cart/radio-unselected.svg'"
+                alt=""
+                class="size-[18px] shrink-0"
+                aria-hidden="true"
+              >
+              <UiTypography as="span" size="mdLg" weight="medium">بدون بیمه</UiTypography>
+            </button>
+
+            <button
+              v-for="option in options"
+              :key="option.id"
+              type="button"
+              role="radio"
+              :aria-checked="selectedId === option.id"
+              class="flex min-h-[67px] w-full items-center gap-3.5 rounded-[8px] border p-[9px_12px] text-start transition-colors lg:min-h-[69px]"
+              :class="selectedId === option.id ? 'border-R-300' : 'border-T-400 hover:border-T-500'"
+              @click="selectedId = option.id"
+            >
+              <!-- Exact radio artwork from the file (4px red ring / 1.5px grey ring). -->
+              <img
+                :src="selectedId === option.id
+                  ? '/icons/cart/radio-selected.svg'
+                  : '/icons/cart/radio-unselected.svg'"
+                alt=""
+                class="size-[18px] shrink-0"
+                aria-hidden="true"
+              >
+
+              <span class="flex min-w-0 flex-1 flex-col gap-2">
+                <UiTypography as="span" size="mdLg" weight="medium">{{ option.name }}</UiTypography>
+                <CartPrice
+                  size="sm"
+                  class="self-start"
+                  :price="option.price"
+                  :old-price="option.oldPrice"
+                  :discount="option.discount"
+                />
+              </span>
+
+              <img src="/icons/cart/insurance-info.svg" alt="" class="size-4 shrink-0 lg:size-[18px]">
+            </button>
+          </div>
+        </template>
       </div>
 
       <!-- Footer -->
@@ -114,7 +161,7 @@ function confirm() {
         <button
           type="button"
           class="flex h-[41px] flex-1 items-center justify-center rounded-[12px] bg-R-300 transition-colors hover:bg-R-400 disabled:cursor-not-allowed disabled:opacity-50 lg:h-[42px]"
-          :disabled="!selectedId"
+          :disabled="pending"
           @click="confirm"
         >
           <UiTypography as="span" size="lg" weight="bold" color="white">ثبت</UiTypography>

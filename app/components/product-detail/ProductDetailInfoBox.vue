@@ -176,6 +176,12 @@ function scrollToSection(id: string) {
           <UiTypography as="p" size="xl" weight="semibold">بیمه‌ها:</UiTypography>
           <UiTypography as="p" size="lg" color="muted">({{ selectedInsuranceName || 'بدون بیمه' }})</UiTypography>
         </div>
+        <!-- contract-gap: insurance_providers (GET /products/{slug}) -->
+        <UiContractGap
+          v-if="!product.insuranceOptions.length"
+          field="insurance_providers"
+          note="product detail returned no policy rows"
+        />
         <div class="flex flex-col gap-2.5">
           <button
             v-for="option in product.insuranceOptions"

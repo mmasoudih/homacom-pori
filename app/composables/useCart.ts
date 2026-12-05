@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
-import type { CartItem, CartServiceGroup } from '~/data/cart'
+import type { CartInsurance, CartItem, CartServiceGroup } from '~/data/cart'
 import { cartInsuranceOptions, cartServiceGroups } from '~/data/cart'
 import type { ProductDetail, Seller } from '~/data/product'
 import { apiErrorMessage } from '~/composables/useApi'
@@ -61,6 +61,13 @@ interface ApiCartItem {
   line_total?: string | number | null
   services_total?: string | number | null
   services?: ApiCartService[]
+  /** `null` when no policy is picked (2026-12 contract). */
+  insurance?: {
+    provider_id?: number | null
+    title?: string | null
+    price_percentage?: number | string | null
+    price?: number | string | null
+  } | null
   stock?: {
     id: number
     customer_price?: string | number | null
@@ -70,12 +77,10 @@ interface ApiCartItem {
     min_in_cart?: number | null
     quantity?: number | null
     color?: { title?: string | null, code?: string | null } | null
-    size?: { title?: string | null } | null
     warranty?: { title?: string | null } | null
     store?: { title?: string | null } | null
   } | null
   color?: { title?: string | null, code?: string | null } | null
-  size?: { title?: string | null } | null
   warranty?: { title?: string | null } | null
 }
 
@@ -111,6 +116,7 @@ interface ApiCartAddress {
 export interface CartTotals {
   productsTotal: number
   servicesTotal: number
+  insuranceTotal: number
   subTotal: number
   discountPrice: number
   payablePrice: number
@@ -121,6 +127,7 @@ export interface CartTotals {
 interface ApiCartTotals {
   products_total?: string | number | null
   services_total?: string | number | null
+  insurance_total?: string | number | null
   sub_total?: string | number | null
   discount_price?: string | number | null
   payable_price?: string | number | null
@@ -155,8 +162,8 @@ interface ApiCart {
   totals?: ApiCartTotals | null
 }
 
-/** `POST /shop/cart/checkout` — the invoice plus the gateway hand-off. */
-export interface CheckoutInvoice {
+/** `POST /cart/checkout` — the created order plus the gateway hand-off. */
+export interface CheckoutOrder {
   id: number
   hash_id?: string | null
   payment_method?: string | null
@@ -175,10 +182,11 @@ export interface CheckoutPayment extends GatewayRedirect {
 }
 
 export interface CheckoutResponse {
-  invoice: CheckoutInvoice
+  /** `data.order` — renamed from `data.invoice` (2026-12 contract). */
+  order: CheckoutOrder
   /**
    * Gateway hand-off. `null` for the offline `bank_transfer` method, which has
-   * no redirect at all — branch on `invoice.payment_method` before reading it.
+   * no redirect at all — branch on `order.payment_method` before reading it.
    */
   payment: CheckoutPayment | null
 }
@@ -194,11 +202,20 @@ function cloneGroups(groups: CartServiceGroup[]): CartServiceGroup[] {
   return groups.map(group => ({ ...group, items: group.items.map(item => ({ ...item })) }))
 }
 
+function mapInsurance(value: ApiCartItem['insurance']): CartInsurance | null {
+  if (!value || value.provider_id == null) return null
+  return {
+    id: String(value.provider_id),
+    name: value.title ?? '',
+    price: num(value.price),
+    percentage: value.price_percentage != null ? num(value.price_percentage) : undefined,
+  }
+}
+
 function mapCartItem(item: ApiCartItem, apiBase: string): CartItem {
   const stock = item.stock
-  const color = stock?.color ?? item.color
-  const size = stock?.size ?? item.size
-  const warranty = stock?.warranty ?? item.warranty
+  const color = item.color ?? stock?.color
+  const warranty = item.warranty ?? stock?.warranty
   const price = num(item.customer_price ?? stock?.customer_price)
   const realPrice = num(item.real_price ?? stock?.real_price)
 
@@ -206,11 +223,11 @@ function mapCartItem(item: ApiCartItem, apiBase: string): CartItem {
     id: String(item.id),
     apiId: item.id,
     stockId: item.stock_id ?? stock?.id,
+    productSlug: item.product_slug ?? undefined,
     title: item.title,
     href: item.product_slug ? `/product/${item.product_slug}` : '#',
     image: resolveMediaUrl(item.image, apiBase),
     color: { name: color?.title ?? '', value: color?.code ?? '' },
-    size: size?.title ?? '',
     warranty: warranty?.title ?? '',
     price,
     oldPrice: realPrice > price ? realPrice : undefined,
@@ -219,8 +236,10 @@ function mapCartItem(item: ApiCartItem, apiBase: string): CartItem {
     minQuantity: num(stock?.min_in_cart) || undefined,
     maxQuantity: stock?.max_in_cart ?? undefined,
     sellerName: stock?.store?.title ?? undefined,
-    insurance: null,
-    insuranceOptions: cartInsuranceOptions.map(option => ({ ...option })),
+    insurance: mapInsurance(item.insurance),
+    // Providers are not part of the cart line; the dialog fills them from the
+    // product detail (`insurance_providers`) on demand.
+    insuranceOptions: [],
     serviceGroups: cloneGroups(cartServiceGroups),
     services: (item.services ?? []).map(service => ({
       id: String(service.id),
@@ -269,16 +288,18 @@ export function useCart() {
 
     const productsTotal = num(value.products_total)
     const servicesTotal = num(value.services_total)
+    const insuranceTotal = num(value.insurance_total)
     const subTotal = num(value.sub_total) || productsTotal + servicesTotal
     const discountPrice = num(value.discount_price)
 
     return {
       productsTotal,
       servicesTotal,
+      insuranceTotal,
       subTotal,
       discountPrice,
       payablePrice: value.payable_price == null
-        ? Math.max(0, subTotal - discountPrice)
+        ? Math.max(0, subTotal + insuranceTotal - discountPrice)
         : num(value.payable_price),
       rowsCount: num(value.rows_count),
       quantity: num(value.quantity),
@@ -321,7 +342,7 @@ export function useCart() {
     ensureCartToken()
     loading.value = true
     try {
-      const res = await api.get<ApiCart>('/shop/cart')
+      const res = await api.get<ApiCart>('/cart')
       applyCart(res.data)
     }
     finally {
@@ -338,7 +359,7 @@ export function useCart() {
     async () => {
       if (!cartToken.value && !authToken.value) return null
       try {
-        const res = await api.get<ApiCart>('/shop/cart')
+        const res = await api.get<ApiCart>('/cart')
         return res.data ?? null
       }
       catch {
@@ -389,7 +410,8 @@ export function useCart() {
   )
 
   const insuranceTotal = computed(() =>
-    items.value.reduce(
+    totals.value?.insuranceTotal
+    ?? items.value.reduce(
       (sum, item) => sum + (item.insurance?.price ?? 0) * item.quantity,
       0,
     ),
@@ -535,7 +557,7 @@ export function useCart() {
       .filter((service): service is { service_item_id: number, quantity: number } => !!service)
 
     try {
-      const res = await api.post<ApiCart>('/shop/cart/add-to-cart', {
+      const res = await api.post<ApiCart>('/cart/add-to-cart', {
         stock_id: stockId,
         quantity,
         services,
@@ -579,7 +601,7 @@ export function useCart() {
     if (item.apiId) {
       try {
         // Delta contract: one unit per call, no `stock_id`/`quantity`.
-        const res = await api.post<ApiCart>('/shop/cart/add-qty', {
+        const res = await api.post<ApiCart>('/cart/add-qty', {
           cart_item_id: item.apiId,
           cart_token: ensureCartToken(),
         })
@@ -603,7 +625,7 @@ export function useCart() {
     if (item.apiId) {
       try {
         // Delta contract: −1 per call; the server drops the line at zero.
-        const res = await api.post<ApiCart>('/shop/cart/sub-qty', {
+        const res = await api.post<ApiCart>('/cart/sub-qty', {
           cart_item_id: item.apiId,
           cart_token: ensureCartToken(),
         })
@@ -625,7 +647,7 @@ export function useCart() {
 
     if (item.apiId) {
       try {
-        const res = await api.request<ApiCart>('/shop/cart/item', {
+        const res = await api.request<ApiCart>('/cart/item', {
           method: 'DELETE',
           body: { cart_item_id: item.apiId, cart_token: ensureCartToken() },
         })
@@ -647,7 +669,7 @@ export function useCart() {
   async function clear() {
     if (items.value.length) {
       try {
-        const res = await api.request<ApiCart>('/shop/cart/item', {
+        const res = await api.request<ApiCart>('/cart/item', {
           method: 'DELETE',
           body: { cart_token: ensureCartToken() },
         })
@@ -693,7 +715,7 @@ export function useCart() {
 
   /** Apply or clear a coupon on the cart. */
   async function applyCoupon(code: string) {
-    const res = await api.post<ApiCart>('/shop/cart/set-discount', {
+    const res = await api.post<ApiCart>('/cart/set-discount', {
       coupon_code: code.trim() || null,
       cart_token: ensureCartToken(),
     })
@@ -706,7 +728,7 @@ export function useCart() {
 
   /** Choose the delivery address for the cart. */
   async function setAddress(addressId: string) {
-    const res = await api.post<ApiCart>('/shop/cart/set-user-address', {
+    const res = await api.post<ApiCart>('/cart/set-user-address', {
       user_address_id: Number(addressId),
       cart_token: ensureCartToken(),
     })
@@ -715,7 +737,7 @@ export function useCart() {
 
   /** Choose the payment method for the cart. */
   async function setPaymentMethod(method: 'online' | 'pay_in_delivery' | 'pay_in_person' | 'mixed' | 'manual') {
-    const res = await api.post<ApiCart>('/shop/cart/set-payment-method', {
+    const res = await api.post<ApiCart>('/cart/set-payment-method', {
       payment_method: method,
       cart_token: ensureCartToken(),
     })
@@ -734,7 +756,7 @@ export function useCart() {
     receiveDate: string
     deliveryPeriodId?: number | string | null
   }) {
-    const res = await api.post<ApiCart>('/shop/cart/set-shipping', {
+    const res = await api.post<ApiCart>('/cart/set-shipping', {
       shipping_id: Number(input.shippingId),
       receive_date: input.receiveDate,
       ...(input.deliveryPeriodId ? { delivery_period_id: Number(input.deliveryPeriodId) } : {}),
@@ -744,14 +766,14 @@ export function useCart() {
   }
 
   /**
-   * Turn the cart into an invoice and open the gateway.
+   * Turn the cart into an order and open the gateway.
    *
    * Everything else (address, shipping, coupon) must already be on the cart;
    * `paymentMethodId` is the `PaymentMethodResource.id` picked in the payment
    * step. The response carries the gateway hand-off (`payment.url`/`token`).
    */
   async function checkout(input: { paymentMethodId: number | string, device?: 'web' | 'mobile' | 'desktop' | 'tablet' | 'pwa' }) {
-    const res = await api.post<CheckoutResponse>('/shop/cart/checkout', {
+    const res = await api.post<CheckoutResponse>('/cart/checkout', {
       payment_method_id: Number(input.paymentMethodId),
       device: input.device ?? detectDevice(),
       cart_token: ensureCartToken(),
@@ -761,15 +783,41 @@ export function useCart() {
     return res.data
   }
 
-  function setInsurance(itemId: string, insuranceId: string | null) {
+  /**
+   * `POST /cart/set-insurance` — attach or clear a policy on one line.
+   *
+   * `insurance_provider_id: null` removes the policy. Demo lines without a
+   * backend id only update the local snapshot.
+   */
+  async function setInsurance(itemId: string, insuranceId: string | null) {
     const item = find(itemId)
     if (!item) return
-    const option
-      = item.insuranceOptions?.find(policy => policy.id === insuranceId)
-        ?? cartInsuranceOptions.find(policy => policy.id === insuranceId)
-        ?? null
-    item.insurance = option ? { ...option } : null
-    persist()
+
+    if (!item.apiId) {
+      const option
+        = item.insuranceOptions?.find(policy => policy.id === insuranceId)
+          ?? cartInsuranceOptions.find(policy => policy.id === insuranceId)
+          ?? null
+      item.insurance = option ? { ...option } : null
+      persist()
+      return
+    }
+
+    try {
+      const providerId = insuranceId == null ? null : Number(insuranceId)
+      if (insuranceId != null && !Number.isFinite(providerId))
+        throw new Error('شناسه بیمه نامعتبر است.')
+
+      const res = await api.post<ApiCart>('/cart/set-insurance', {
+        cart_item_id: item.apiId,
+        insurance_provider_id: providerId,
+        cart_token: ensureCartToken(),
+      })
+      applyCart(res.data)
+    }
+    catch (err) {
+      toast.error(apiErrorMessage(err, 'ثبت بیمه انجام نشد.'))
+    }
   }
 
   function setServices(itemId: string, serviceIds: string[]) {
@@ -784,10 +832,7 @@ export function useCart() {
   }
 
   function removeInsurance(id: string) {
-    const item = find(id)
-    if (!item) return
-    item.insurance = null
-    persist()
+    return setInsurance(id, null)
   }
 
   function removeService(itemId: string, serviceId: string) {

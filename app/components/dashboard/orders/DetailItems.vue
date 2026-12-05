@@ -54,6 +54,14 @@ const count = computed(() => toPersianDigits(props.items.length))
                 <UiTypography as="span" size="md" weight="regular" color="muted">گارانتی:</UiTypography>
                 <UiTypography as="span" size="md" weight="regular">{{ item.warranty }}</UiTypography>
               </span>
+              <span v-if="item.insurance" class="flex items-center gap-1.5">
+                <img src="/icons/cart/insurance-info.svg" alt="" class="size-5 shrink-0" aria-hidden="true">
+                <UiTypography as="span" size="md" weight="regular" color="muted">بیمه:</UiTypography>
+                <UiTypography as="span" size="md" weight="regular">{{ item.insurance.title }}</UiTypography>
+                <UiTypography as="span" size="sm" weight="semibold" color="subtle">
+                  ({{ formatPriceFa(item.insurance.price) }} تومان)
+                </UiTypography>
+              </span>
               <span class="flex items-center gap-1.5">
                 <UiTypography as="span" size="xl" weight="medium">{{ formatPriceFa(item.price) }}</UiTypography>
                 <UiTypography as="span" size="md" weight="semibold" color="subtle">تومان</UiTypography>

@@ -56,9 +56,9 @@ const effectiveColor = computed({
 })
 
 const effectiveInsuranceId = computed<string | null>({
-  get: () => selectedInsuranceId.value === undefined
-    ? (product.value?.insuranceOptions[0]?.id ?? null)
-    : selectedInsuranceId.value,
+  // No policy is pre-selected: insurance is a paid add-on, so the customer
+  // opts in explicitly (the API applies it per line via `set-insurance`).
+  get: () => selectedInsuranceId.value ?? null,
   set: (value: string | null) => { selectedInsuranceId.value = value },
 })
 
@@ -93,6 +93,7 @@ const extraPrice = computed(() => servicesPrice.value + selectedInsurancePrice.v
 const {
   items: cartItems,
   addProduct,
+  setInsurance: setCartInsurance,
   increment: incrementCartLine,
   decrement: decrementCartLine,
   removeItem: removeCartLine,
@@ -128,30 +129,36 @@ const currentQuantity = computed(
   () => cartItems.value.find(item => item.id === currentLineId.value)?.quantity ?? 0,
 )
 
-function addSelectionToCart(quantity?: number) {
+async function addSelectionToCart(quantity?: number) {
   if (!product.value) return
-  addProduct({
+  const lineId = await addProduct({
     product: product.value,
     color: effectiveColor.value,
     warrantyId: selectedWarranty.value?.id,
-    insuranceId: effectiveInsuranceId.value,
     serviceIds: addedServiceIds.value,
     stockId: selectedStockId.value,
     quantity: quantity ?? product.value.minOrderQuantity ?? 1,
   })
+
+  // The add-to-cart body has no insurance field (2026-12 contract); the policy
+  // is attached to the fresh line with a second `POST /cart/set-insurance`.
+  if (lineId && effectiveInsuranceId.value)
+    await setCartInsurance(lineId, effectiveInsuranceId.value)
 }
 
 /** A seller offer becomes its own cart line (its price + credit terms). */
-function addSellerToCart(seller: Seller) {
+async function addSellerToCart(seller: Seller) {
   if (!product.value) return
-  addProduct({
+  const lineId = await addProduct({
     product: product.value,
     color: effectiveColor.value,
     warrantyId: selectedWarranty.value?.id,
-    insuranceId: effectiveInsuranceId.value,
     serviceIds: addedServiceIds.value,
     seller,
   })
+
+  if (lineId && effectiveInsuranceId.value)
+    await setCartInsurance(lineId, effectiveInsuranceId.value)
 }
 
 function removeServiceById(serviceId: string) {

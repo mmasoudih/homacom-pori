@@ -58,9 +58,8 @@ async function pay() {
 
   paying.value = true
   try {
-    // `POST /order/{invoice}/repay` returns the same CheckoutResource shape as
-    // cart checkout, so the gateway hand-off is reused verbatim. The offline
-    // bank-transfer method answers `payment: null` instead of a redirect.
+    // `POST /order/{order}/repay` returns the gateway hand-off in
+    // `data.payment`; the offline bank-transfer method answers `payment: null`.
     const res = await repay(order.value.id, selectedMethodId.value)
     const payment = res.data?.payment ?? null
 
@@ -71,7 +70,9 @@ async function pay() {
 
     if (payment && redirectToGateway(payment)) return
 
-    if (res.data?.invoice?.payment_method === 'bank_transfer') {
+    // The repay response only documents `data.payment`; the bank-transfer
+    // branch is decided from the method the customer picked (it has no gateway).
+    if (selectedMethod.value?.type === 'bank_transfer') {
       toast.success(res.message || 'فاکتور برای واریز بانکی ثبت شد.', {
         description: 'رسید واریز را از صفحه سفارش بارگذاری کنید تا کارشناسان بررسی کنند.',
       })

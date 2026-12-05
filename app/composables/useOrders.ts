@@ -17,10 +17,9 @@ import { toPersianDigits } from '~/utils/format'
 import { resolveMediaUrl } from '~/utils/media'
 import { detectDevice } from '~/utils/payment'
 
-/** `UserOrderItemResource` (2026-11-02) + the older flat projection. */
+/** `UserOrderItemResource` — the only shape the order/order-refers rows use. */
 interface ApiOrderItem {
   id: number
-  /** 2026-11-02 shape. */
   product_title?: string | null
   store_title?: string | null
   count?: number | null
@@ -32,13 +31,15 @@ interface ApiOrderItem {
   fee?: number | string | null
   shipping_price?: number | string | null
   payable_price?: number | string | null
+  /** `{ provider_id, title, price }` or `null`. */
+  insurance?: { provider_id?: number | null, title?: string | null, price?: number | string | null } | null
   status?: string | null
   stock?: {
     id?: number | null
     img?: string | null
     color?: { title?: string | null, code?: string | null } | null
     warranty?: { title?: string | null } | null
-    size?: { title?: string | null } | null
+    property?: { title?: string | null } | null
   } | null
   product?: {
     id?: number | null
@@ -46,53 +47,12 @@ interface ApiOrderItem {
     slug?: string | null
     img?: string | null
   } | null
-  /** Legacy flat projection. */
-  product_id?: number | null
-  product_slug?: string | null
-  title?: string | null
-  image?: string | null
-  img?: string | null
-  color?: { title?: string | null, code?: string | null } | string | null
-  warranty?: { title?: string | null } | string | null
-  quantity?: number | null
-  price?: number | string | null
 }
 
-interface ApiAddress {
+/** Locate reference on the flat order header (`state` / `city`). */
+interface ApiLocateRef {
+  id?: number | null
   name?: string | null
-  full_name?: string | null
-  nickname?: string | null
-  mobile?: string | null
-  phone?: string | null
-  tel?: string | null
-  address?: string | null
-  full_address?: string | null
-  plaque?: string | null
-  floor?: string | null
-  unit?: string | null
-  state?: { name?: string | null } | null
-  city?: { name?: string | null } | null
-}
-
-type ApiReceiver = ApiAddress
-
-interface ApiShipping {
-  method?: string | null
-  title?: string | null
-  name?: string | null
-  carrier?: string | null
-  cost?: number | string | null
-  price?: number | string | null
-  discount?: number | string | null
-  delivery_date?: string | null
-}
-
-interface ApiPayment {
-  total?: number | string | null
-  total_amount?: number | string | null
-  paid?: number | string | null
-  paid_amount?: number | string | null
-  percent?: number | string | null
 }
 
 interface ApiOrderTransaction {
@@ -112,48 +72,86 @@ interface ApiOrderTransaction {
   created_at?: string | null
 }
 
-/** Full `UserOrderResponse` (see the 2026-10-25 backend changes). */
+/**
+ * Full `UserOrderResponse` — the flat header documented in §2.3 of the
+ * 2026-12 migration (address/contact, money, payment, shipping, meta).
+ */
 interface ApiOrder {
   id: number
-  invoice?: string | number | null
-  code?: string | number | null
-  user_id?: number | null
-  total_amount?: number | string | null
-  payable_amount?: number | string | null
   status: string
   type: string
+  step?: string | null
+  user_type?: string | null
+  customer_type?: string | null
+  order_for?: string | null
+  rows_count?: number | string | null
+  quantity?: number | string | null
   created_at?: string | null
-  delivery_date?: string | null
-  delivery_code?: string | null
-  postal_tracking?: string | null
-  tracking_code?: string | null
-  items?: ApiOrderItem[]
-  receiver?: ApiReceiver | null
-  receiver_name?: string | null
-  receiver_mobile?: string | null
-  receiver_phone?: string | null
-  receiver_address?: string | null
-  /** Full address block or the flat string; both serializations are seen. */
-  address?: ApiAddress | string | null
-  user_address?: ApiAddress | null
-  shipping?: ApiShipping | null
-  shipping_method?: string | null
-  shipping_cost?: number | string | null
-  shipping_discount?: number | string | null
-  payment?: ApiPayment | null
-  paid_amount?: number | string | null
-  transactions?: ApiOrderTransaction[]
-  /** Invoice payment state (`waiting_payment` | `slice_payment` | `done`). */
+  updated_at?: string | null
+  order_date?: string | null
+  order_date_fa?: string | null
+  due_date?: string | null
+  description?: string | null
+  note?: string | null
+  admin_note?: string | null
+  cancel_description?: string | null
+  /** Address / contact block (flat on the order header). */
+  state?: ApiLocateRef | null
+  city?: ApiLocateRef | null
+  area?: string | null
+  address?: string | null
+  zip_code?: string | null
+  lat?: number | string | null
+  lng?: number | string | null
+  tel?: string | null
+  mobile?: string | null
+  nickname?: string | null
+  code_melli?: string | null
+  receiver_nickname?: string | null
+  /** Money block. */
+  total_real_price?: number | string | null
+  total_customer_price?: number | string | null
+  total_tax_price?: number | string | null
+  tax_percent?: number | string | null
+  product_discount_price?: number | string | null
+  total_row_discount_price?: number | string | null
+  other_discount_price?: number | string | null
+  total_coupon_price?: number | string | null
+  coupon_code?: string | null
+  total_shipping_price?: number | string | null
+  total_carrier_cost?: number | string | null
+  max_insurance_amount?: number | string | null
+  total_sub_products_price?: number | string | null
+  payable_price?: number | string | null
+  paid_price?: number | string | null
+  payment_due?: number | string | null
+  more_misc_cost?: number | string | null
+  reject_price?: number | string | null
+  deducted?: number | string | null
+  /** Payment block. */
   payment_status?: string | null
   /** Always `manual` after a gateway settlement — display `gate` instead. */
   payment_method?: string | null
+  payment_date?: string | null
   /** Gateway that actually handled the payment (`mellat`, `saman`, …). */
   gate?: string | null
-  payable_price?: number | string | null
-  paid_price?: number | string | null
+  /** Shipping block. */
   shipping_title?: string | null
-  invoice_date?: string | null
-  /** Bank-transfer receipt (2026-11-09); only on `bank_transfer` invoices. */
+  carrier_id?: number | null
+  carrier_title?: string | null
+  send_mode?: string | null
+  posted_type?: string | null
+  order_send_date?: string | null
+  posted_send_date?: string | null
+  posted_tracking_code?: string | null
+  posted_verify_code?: string | null
+  post_delivery_date?: string | null
+  delivery_date?: string | null
+  delivery_time_start?: string | null
+  delivery_time_end?: string | null
+  items?: ApiOrderItem[]
+  transactions?: ApiOrderTransaction[]
+  /** Bank-transfer receipt (2026-11-09); only on `bank_transfer` orders. */
   bank_transfer?: ApiBankTransfer | null
   receipt?: string | null
   receipt_url?: string | null
@@ -161,7 +159,7 @@ interface ApiOrder {
   tracking_number?: string | null
 }
 
-/** `POST /shop/order/{invoice}/bank-transfer` payload + order-detail echoes. */
+/** `POST /order/{invoice}/bank-transfer` payload + order-detail echoes. */
 export interface ApiBankTransfer {
   invoice_id?: number | string | null
   payment_method?: string | null
@@ -254,19 +252,21 @@ function formatDate(value?: string | null): string {
 function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
   const stock = item.stock
   const product = item.product
-  const color = stock?.color ?? item.color
-  const productId = product?.id ?? item.product_id
+  const color = stock?.color
 
   return {
     id: String(item.id),
-    title: item.product_title ?? item.title ?? product?.title ?? '',
-    image: resolveMediaUrl(item.image ?? item.img ?? product?.img ?? stock?.img, apiBase) || FALLBACK_IMAGE,
+    title: item.product_title ?? product?.title ?? '',
+    image: resolveMediaUrl(product?.img ?? stock?.img, apiBase) || FALLBACK_IMAGE,
     color: titleOf(color),
-    colorHex: color && typeof color === 'object' ? color.code ?? '#d4d4d8' : '#d4d4d8',
-    warranty: titleOf(stock?.warranty ?? item.warranty),
-    productCode: product?.slug ?? item.product_slug ?? (productId != null ? String(productId) : ''),
-    quantity: num(item.count ?? item.quantity),
-    price: num(item.customer_price ?? item.price ?? item.payable_price),
+    colorHex: color?.code ?? '#d4d4d8',
+    warranty: titleOf(stock?.warranty ?? stock?.property),
+    productCode: product?.slug ?? (product?.id != null ? String(product.id) : ''),
+    quantity: num(item.count),
+    price: num(item.customer_price),
+    insurance: item.insurance
+      ? { title: text(item.insurance.title), price: num(item.insurance.price) }
+      : undefined,
   }
 }
 
@@ -286,19 +286,17 @@ function mapTransactions(transactions: ApiOrderTransaction[] | undefined): Order
   }))
 }
 
-function joinAddress(block: ApiAddress | null | undefined, fallback: string): string {
-  if (!block) return fallback
-
+/** Flat address block of the order header → one display line. */
+function flatAddress(order: ApiOrder): string {
   const parts = [
-    block.state?.name,
-    block.city?.name,
-    block.address ?? block.full_address,
-    block.plaque ? `پلاک ${block.plaque}` : null,
-    block.floor ? `طبقه ${block.floor}` : null,
-    block.unit ? `واحد ${block.unit}` : null,
+    order.state?.name,
+    order.city?.name,
+    order.area,
+    order.address,
+    order.zip_code ? `کد پستی ${order.zip_code}` : null,
   ]
 
-  return parts.filter((part): part is string => !!part).join('، ') || fallback
+  return parts.filter((part): part is string => !!part && part !== '').join('، ')
 }
 
 /**
@@ -332,84 +330,50 @@ function mapBankTransfer(order: ApiOrder, apiBase: string): OrderBankTransfer | 
 
 function mapOrder(order: ApiOrder, apiBase: string): Order {
   const status = mapStatus(order.status)
-  const amount = num(order.total_amount ?? order.payable_amount)
-  const receiver = order.receiver
-  const addressBlock = order.user_address
-    ?? (order.address && typeof order.address === 'object' ? order.address : null)
-  const addressText = typeof order.address === 'string' ? order.address : ''
-  const shipping = order.shipping
-  const payment = order.payment
-  const paid = num(
-    payment?.paid ?? payment?.paid_amount ?? order.paid_amount,
-  )
+  const amount = num(order.total_customer_price ?? order.payable_price)
+  const paid = num(order.paid_price)
 
   let paymentInfo: Order['payment']
-  if (payment || status === 'awaiting_payment') {
-    const total = num(payment?.total ?? payment?.total_amount) || amount
+  if (amount > 0 || paid > 0) {
     paymentInfo = {
-      total,
+      total: amount,
       paid,
-      percent: payment?.percent != null
-        ? num(payment.percent)
-        : total > 0
-          ? Math.round((paid / total) * 100)
-          : 0,
+      percent: amount > 0 ? Math.round((paid / amount) * 100) : 0,
     }
   }
 
   return {
     id: String(order.id),
-    code: String(order.invoice ?? order.code ?? order.id),
+    // `hash_id` only exists on the checkout response; the order resource has no
+    // separate order number, so the numeric id is the customer-facing code.
+    code: String(order.id),
     status,
     rawStatus: order.status,
     rawType: order.type,
     amount,
-    date: formatDate(order.created_at),
-    deliveredAt: formatDate(order.delivery_date),
+    date: formatDate(order.order_date ?? order.created_at),
+    deliveredAt: formatDate(order.delivery_date ?? order.post_delivery_date),
     paymentStatus: mapPaymentStatus(order.payment_status),
     gate: text(order.gate) || undefined,
     paymentMethod: text(order.payment_method) || undefined,
     payablePrice: num(order.payable_price) || amount,
-    paidPrice: num(order.paid_price ?? order.paid_amount ?? paid),
+    paidPrice: paid,
     items: (order.items ?? []).map(item => mapItem(item, apiBase)),
     transactions: mapTransactions(order.transactions),
     receiver: {
-      name: text(
-        receiver?.name
-        ?? receiver?.full_name
-        ?? receiver?.nickname
-        ?? addressBlock?.nickname
-        ?? order.receiver_name,
-      ),
-      phone: text(
-        receiver?.mobile
-        ?? receiver?.phone
-        ?? addressBlock?.mobile
-        ?? addressBlock?.phone
-        ?? order.receiver_mobile
-        ?? order.receiver_phone,
-      ),
-      address: joinAddress(
-        addressBlock ?? receiver,
-        text(order.receiver_address ?? addressText),
-      ),
+      name: text(order.receiver_nickname ?? order.nickname),
+      phone: text(order.mobile ?? order.tel),
+      address: flatAddress(order),
     },
     shipping: {
-      method: text(
-        shipping?.method
-        ?? shipping?.title
-        ?? shipping?.name
-        ?? shipping?.carrier
-        ?? order.shipping_title
-        ?? order.shipping_method,
-      ),
-      discount: num(shipping?.discount ?? order.shipping_discount),
-      cost: num(shipping?.cost ?? shipping?.price ?? order.shipping_cost),
-      deliveryDate: formatDate(order.delivery_date ?? shipping?.delivery_date),
+      method: text(order.shipping_title ?? order.carrier_title),
+      discount: 0,
+      cost: num(order.total_shipping_price),
+      deliveryDate: formatDate(order.delivery_date ?? order.post_delivery_date),
     },
     payment: paymentInfo,
-    deliveryCode: text(order.delivery_code) || undefined,
-    postalTracking: text(order.postal_tracking ?? order.tracking_code) || undefined,
+    deliveryCode: text(order.posted_verify_code) || undefined,
+    postalTracking: text(order.posted_tracking_code) || undefined,
     bankTransfer: mapBankTransfer(order, apiBase),
   }
 }
@@ -431,19 +395,19 @@ function mapReferItemStatus(step: string): ReturnItemStatus {
 
 function mapReferItem(item: ApiReferItem, orderItems: ApiOrderItem[], apiBase: string): ReturnItem {
   const match = orderItems.find(row => String(row.id) === String(item.sub_invoice_id))
-  const color = match?.stock?.color ?? match?.color
+  const color = match?.stock?.color
 
   return {
     id: String(item.id),
-    title: match?.product_title ?? match?.title ?? match?.product?.title ?? '',
+    title: match?.product_title ?? match?.product?.title ?? '',
     image: resolveMediaUrl(
-      match?.img ?? match?.product?.img ?? match?.stock?.img,
+      match?.product?.img ?? match?.stock?.img,
       apiBase,
     ) || FALLBACK_IMAGE,
     color: titleOf(color),
-    colorHex: color && typeof color === 'object' ? color.code ?? '#d4d4d8' : '#d4d4d8',
-    warranty: titleOf(match?.stock?.warranty ?? match?.warranty),
-    quantity: num(item.count ?? match?.count ?? match?.quantity) || 1,
+    colorHex: color?.code ?? '#d4d4d8',
+    warranty: titleOf(match?.stock?.warranty ?? match?.stock?.property),
+    quantity: num(item.count ?? match?.count) || 1,
     amount: num(item.price),
     status: mapReferItemStatus(text(item.step)),
     reason: item.customer_cause_description ?? '',
@@ -475,7 +439,7 @@ function mapRefer(refer: ApiRefer, orderItems: ApiOrderItem[], apiBase: string):
   }
 }
 
-/** `GET /shop/order` filters (2026-11-02 contract). */
+/** `GET /order` filters (2026-11-02 contract). */
 export type OrderType = 'all' | 'sales' | 'refer' | 'purchase'
 
 export interface OrdersQuery {
@@ -571,7 +535,7 @@ export function useOrders() {
       let fetched = 0
 
       while (true) {
-        const res = await api.get<ApiOrder[] | ApiList<ApiOrder>>('/shop/order', {
+        const res = await api.get<ApiOrder[] | ApiList<ApiOrder>>('/order', {
           query: { ...params, page },
         })
         const { items: chunk, pagination } = listPayload<ApiOrder>(res.data)
@@ -599,7 +563,7 @@ export function useOrders() {
 }
 
 /**
- * Invoice actions (2026-11-02): cancel, request a return and re-pay.
+ * Order actions (2026-11-02): cancel, request a return and re-pay.
  *
  * Errors are thrown as {@link ApiError} — callers show `apiErrorMessage(err)`,
  * never a hard-coded Persian sentence (the backend translates the reason).
@@ -607,29 +571,29 @@ export function useOrders() {
 export function useOrderActions() {
   const api = useApi()
 
-  /** `POST /shop/order/{invoice}/cancel` — 404 means missing *or* not yours. */
-  async function cancel(invoice: string, description?: string) {
+  /** `POST /order/{order}/cancel` — 404 means missing *or* not yours. */
+  async function cancel(orderId: string, description?: string) {
     const body = description?.trim() ? { description: description.trim() } : {}
     const res = await api.post<ApiOrder>(
-      `/shop/order/${encodeURIComponent(invoice)}/cancel`,
+      `/order/${encodeURIComponent(orderId)}/cancel`,
       body,
     )
     return res
   }
 
-  /** `POST /shop/order/{invoice}/refer` — 201 with the new refer row. */
-  async function refer(invoice: string, items: ReferPayloadItem[]) {
+  /** `POST /order/{order}/refer` — 201 with the new refer row. */
+  async function refer(orderId: string, items: ReferPayloadItem[]) {
     const res = await api.post<ApiRefer>(
-      `/shop/order/${encodeURIComponent(invoice)}/refer`,
+      `/order/${encodeURIComponent(orderId)}/refer`,
       { items },
     )
     return res
   }
 
-  /** `POST /shop/order/{invoice}/repay` — fresh gateway redirect. */
-  async function repay(invoice: string, paymentMethodId: string | number, device?: string) {
+  /** `POST /order/{order}/repay` — fresh gateway redirect. */
+  async function repay(orderId: string, paymentMethodId: string | number, device?: string) {
     const res = await api.post<CheckoutResponse>(
-      `/shop/order/${encodeURIComponent(invoice)}/repay`,
+      `/order/${encodeURIComponent(orderId)}/repay`,
       {
         payment_method_id: Number(paymentMethodId),
         device: device ?? detectDevice(),
@@ -640,13 +604,13 @@ export function useOrderActions() {
   }
 
   /**
-   * `POST /shop/order/{invoice}/bank-transfer` — upload the transfer receipt.
+   * `POST /order/{order}/bank-transfer` — upload the transfer receipt.
    *
    * Multipart (`tracking_number` + `receipt` image, max 5MB). One submission
-   * per invoice: a second attempt answers 422, so callers disable the form.
+   * per order: a second attempt answers 422, so callers disable the form.
    */
   async function submitBankTransferReceipt(
-    invoice: string,
+    orderId: string,
     input: { trackingNumber: string, receipt: File },
   ) {
     const form = new FormData()
@@ -654,7 +618,7 @@ export function useOrderActions() {
     form.append('receipt', input.receipt)
 
     const res = await api.post<ApiBankTransfer>(
-      `/shop/order/${encodeURIComponent(invoice)}/bank-transfer`,
+      `/order/${encodeURIComponent(orderId)}/bank-transfer`,
       form,
     )
     if (!res.data) throw new Error(res.message || 'ثبت رسید پرداخت انجام نشد.')
@@ -664,7 +628,7 @@ export function useOrderActions() {
   return { cancel, refer, repay, submitBankTransferReceipt }
 }
 
-/** `GET /shop/order/refers` filters. */
+/** `GET /order/refers` filters. */
 export type ReferStep
   = | 'all'
     | 'start_refer'
@@ -717,7 +681,7 @@ export function useRefers() {
     if (cached) return cached
 
     try {
-      const res = await api.get<ApiOrder>(`/shop/order/${invoiceId}`)
+      const res = await api.get<ApiOrder>(`/order/${invoiceId}`)
       const items = res.data?.items ?? []
       orderItemsCache.set(invoiceId, items)
       return items
@@ -757,7 +721,7 @@ export function useRefers() {
 
     pending.value = true
     try {
-      const res = await api.get<ApiRefer[] | ApiList<ApiRefer>>('/shop/order/refers', {
+      const res = await api.get<ApiRefer[] | ApiList<ApiRefer>>('/order/refers', {
         query: params,
       })
       const payload = listPayload<ApiRefer>(res.data)
@@ -806,37 +770,37 @@ export function useReferDetail(id: Ref<string>) {
 }
 
 /**
- * One order by its invoice/id — the full `UserOrderResponse`, no mock fallback.
+ * One order by its numeric id — the full `UserOrderResponse`, no mock fallback.
  *
  * Used by the order detail page and by `/payment-result`, where the gateway
- * now redirects with a plain `pid=<order_id>` (2026-11-03).
+ * redirects with a plain `pid=<order_id>` (2026-11-03).
  */
-export async function fetchOrderById(invoice: string): Promise<Order | undefined> {
-  const id = invoice.trim()
+export async function fetchOrderById(orderId: string): Promise<Order | undefined> {
+  const id = orderId.trim()
   if (!id) return undefined
 
   const api = useApi()
   const config = useRuntimeConfig()
   const apiBase = String(config.public.apiBase || '')
 
-  const res = await api.get<ApiOrder>(`/shop/order/${encodeURIComponent(id)}`)
+  const res = await api.get<ApiOrder>(`/order/${encodeURIComponent(id)}`)
   return res.data ? mapOrder(res.data, apiBase) : undefined
 }
 
 /** Reactive wrapper over {@link fetchOrderById}. */
-export function useOrderDetail(invoice: Ref<string>) {
+export function useOrderDetail(orderId: Ref<string>) {
   const { data, pending, error, refresh } = useAsyncData<Order | undefined>(
-    () => `shop-order-${invoice.value}`,
+    () => `shop-order-${orderId.value}`,
     async () => {
       try {
-        return await fetchOrderById(invoice.value)
+        return await fetchOrderById(orderId.value)
       }
       catch {
         return undefined
       }
     },
     {
-      watch: [invoice],
+      watch: [orderId],
       default: () => undefined,
     },
   )

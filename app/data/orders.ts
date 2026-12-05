@@ -41,6 +41,8 @@ export interface OrderItem {
   productCode: string
   quantity: number
   price: number
+  /** Optional per-line insurance (`UserOrderItemResource.insurance`). */
+  insurance?: { title: string; price: number }
   rating?: 'angry' | 'sad' | 'neutral' | 'happy' | 'love'
   commented?: boolean
 }

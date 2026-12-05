@@ -46,6 +46,14 @@ const count = computed(() => toPersianDigits(props.items.length))
           <b class="min-w-0 font-semibold text-T-800">{{ item.warranty }}</b>
         </div>
 
+        <template v-if="item.insurance">
+          <span class="shrink-0">بیمه:</span>
+          <b class="min-w-0 font-semibold text-T-800">
+            {{ item.insurance.title }}
+            <span class="font-normal text-T-600">({{ formatPriceFa(item.insurance.price) }} تومان)</span>
+          </b>
+        </template>
+
         <span>محصول ({{ toPersianDigits(item.productCode) }}):</span>
 
         <div class="flex items-center justify-between gap-2">

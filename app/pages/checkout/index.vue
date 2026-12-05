@@ -91,7 +91,7 @@ const blockedLabel = computed(() => {
 const ctaLabel = computed(() => {
   if (!isShippingStep.value) {
     if (submitting.value) return 'در حال ثبت سفارش…'
-    // No gateway to hand off to: the invoice is created and the customer pays
+    // No gateway to hand off to: the order is created and the customer pays
     // offline, then uploads the receipt from the order page.
     return paymentMethod.value === 'bank_transfer' ? 'ثبت سفارش' : 'پرداخت'
   }
@@ -112,10 +112,10 @@ const { profile } = useUserProfile()
 await loadCheckoutAddresses()
 
 // Keep the server cart in sync with the current checkout selection. The final
-// invoice is created by `settlePayment()` below.
+// order is created by `settlePayment()` below.
 //
 // `immediate` matters: the page auto-selects the default address *before* this
-// watcher is registered, and `POST /shop/cart/checkout` rejects a cart whose
+// watcher is registered, and `POST /cart/checkout` rejects a cart whose
 // address was never pushed through `set-user-address` («آدرس انتخاب شده یافت
 // نشد»). Client-only so server rendering never performs a write.
 watch(addressId, (id) => {
@@ -176,7 +176,7 @@ async function next() {
  * Push the selected address onto the cart (`set-user-address`).
  *
  * Returns `false` (after a toast) when the selection is not a real backend id
- * or the request fails, so callers can stop before creating an invoice the
+ * or the request fails, so callers can stop before creating an order the
  * backend will reject. Non-numeric ids are local placeholders: persisting them
  * is meaningless, but checkout must still fail loudly instead of silently.
  */
@@ -199,7 +199,7 @@ async function syncAddressOnCart(options: { silent?: boolean } = {}) {
 }
 
 /**
- * Turn the cart into an invoice and hand the browser to the gateway.
+ * Turn the cart into an order and hand the browser to the gateway.
  *
  * `payment_method_id` is the id from `GET /public/payment-methods`; the gateway
  * response carries either a redirect `url` (with optional POST fields) or, for
@@ -216,41 +216,41 @@ async function settlePayment() {
   submitting.value = true
 
   try {
-    // The invoice reads the address from the cart, not from this form. Sync the
+    // The order reads the address from the cart, not from this form. Sync the
     // current selection first so a stale/never-persisted address cannot turn
     // the final step into a 422 («آدرس انتخاب شده یافت نشد»).
     if (!(await syncAddressOnCart())) return
     const result = await checkout({ paymentMethodId: methodId })
     const payment = result.payment
-    const isBankTransfer = result.invoice?.payment_method === 'bank_transfer'
+    const isBankTransfer = result.order?.payment_method === 'bank_transfer'
 
     if (payment && payment.success === false) {
-      // The invoice *was* created — only the gateway hand-off failed. The cart
-      // is consumed, so the retry happens from the invoice itself.
+      // The order *was* created — only the gateway hand-off failed. The cart
+      // is consumed, so the retry happens from the order itself.
       forgetCart()
       reset()
       toast.error(payment.message || 'اتصال به درگاه پرداخت انجام نشد.', {
         description: 'فاکتور شما ثبت شد؛ پرداخت را می‌توانید از جزئیات سفارش پیگیری کنید.',
       })
-      const invoiceId = result.invoice?.id
-      if (invoiceId)
-        await navigateTo(`/dashboard/orders/${invoiceId}`, { replace: true })
+      const orderId = result.order?.id
+      if (orderId)
+        await navigateTo(`/dashboard/orders/${orderId}`, { replace: true })
       return
     }
 
-    setResult(createCheckoutResult(result.invoice?.payable_price ?? payable.value))
+    setResult(createCheckoutResult(result.order?.payable_price ?? payable.value))
     forgetCart()
     reset()
 
     // Bank transfer: `data.payment` is `null` — there is no gateway to follow.
-    // Send the customer to the invoice, where the receipt is uploaded.
+    // Send the customer to the order, where the receipt is uploaded.
     if (isBankTransfer || !payment) {
       toast.success('فاکتور شما ثبت شد.', {
         description: 'مبلغ را به یکی از حساب‌های فروشگاه واریز و رسید را از صفحه سفارش بارگذاری کنید.',
       })
-      const invoiceId = result.invoice?.id
-      if (invoiceId) {
-        await navigateTo(`/dashboard/orders/${invoiceId}`, { replace: true })
+      const orderId = result.order?.id
+      if (orderId) {
+        await navigateTo(`/dashboard/orders/${orderId}`, { replace: true })
         return
       }
       await navigateTo('/dashboard/orders', { replace: true })
@@ -262,7 +262,7 @@ async function settlePayment() {
       return
     }
 
-    // Wallet / credit: the invoice is already settled server-side.
+    // Wallet / credit: the order is already settled server-side.
     await navigateTo('/checkout/success', { replace: true })
   }
   catch (err) {
@@ -300,7 +300,7 @@ async function onAddressCreated(values: Omit<CheckoutAddress, 'id'>) {
 
   try {
     const cities = await api.get<Array<{ id: number, name: string }>>('/address/cities', {
-      query: { 'filters[parent_id]': state.id },
+      query: { 'filters[state_id]': state.id },
     })
     const city = (cities.data ?? []).find(item =>
       normalizeSearchText(item.name) === normalizeSearchText(cityName),
@@ -622,7 +622,7 @@ async function applyDiscount() {
         />
       </div>
 
-      <!-- ========================= Mobile invoice ========================= -->
+      <!-- ========================= Mobile order ========================= -->
       <div class="mt-6 lg:hidden">
         <CheckoutSummary
           :payment="!isShippingStep"

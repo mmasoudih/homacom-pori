@@ -5,9 +5,12 @@
 import type { Product } from '~/utils/product'
 
 export interface CartInsurance {
+  /** `insurance.provider_id` (stringified) or a demo option id. */
   id: string
   name: string
   price: number
+  /** `price_percentage` from the backend, when it has no absolute price yet. */
+  percentage?: number
   oldPrice?: number
   discount?: number
 }
@@ -32,6 +35,8 @@ export interface CartItem {
   apiId?: number
   /** Backend stock id for the line. */
   stockId?: number
+  /** Product slug — used to load the insurance providers on demand. */
+  productSlug?: string
   title: string
   href: string
   image: string
@@ -39,7 +44,11 @@ export interface CartItem {
     name: string
     value: string
   }
-  /** Variant size / storage returned by `CartItemResource.size`. */
+  /**
+   * Variant size shown in the cart meta rows. The 2026-12 cart line no longer
+   * returns it (size moved to the product), so the row stays hidden unless a
+   * demo/local line provides one.
+   */
   size?: string
   warranty: string
   /** Shown as «اقساط:» in the item meta rows. */

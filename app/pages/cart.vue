@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toPersianDigits } from '~/utils/format'
+import type { CartInsurance, CartItem } from '~/data/cart'
 
 const route = useRoute()
 
@@ -39,13 +40,80 @@ const insuranceItem = computed(
   () => items.value.find(item => item.id === insuranceDialog.itemId) ?? null,
 )
 
+/** `GET /products/{slug}` → `insurance_providers` (see ProductDetailResource). */
+interface ApiInsuranceProvider {
+  id: number
+  name?: string | null
+  label?: string | null
+  title?: string | null
+  price?: number | string | null
+  price_percentage?: number | string | null
+}
+
+const api = useApi()
+const providerCache = new Map<string, CartInsurance[]>()
+const providersPending = ref(false)
+
+function num(value: unknown): number {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+/**
+ * The cart line only carries the selected policy, so the full provider list is
+ * loaded lazily from the product detail and cached per slug for this session.
+ */
+async function loadInsuranceProviders(item: CartItem) {
+  if (item.insuranceOptions?.length) return
+  const slug = item.productSlug
+  if (!slug) {
+    item.insuranceOptions = []
+    return
+  }
+
+  const cached = providerCache.get(slug)
+  if (cached) {
+    item.insuranceOptions = cached
+    return
+  }
+
+  providersPending.value = true
+  try {
+    const res = await api.get<{ insurance_providers?: ApiInsuranceProvider[] | null }>(
+      `/products/${encodeURIComponent(slug)}`,
+      { skipAuth: true },
+    )
+
+    const options: CartInsurance[] = (res.data?.insurance_providers ?? []).map(provider => {
+      const percentage = num(provider.price_percentage)
+      return {
+        id: String(provider.id),
+        name: provider.name ?? provider.title ?? provider.label ?? 'بیمه',
+        price: num(provider.price) || Math.round((item.price * percentage) / 100),
+        percentage: provider.price_percentage != null ? percentage : undefined,
+      }
+    })
+
+    providerCache.set(slug, options)
+    item.insuranceOptions = options
+  }
+  catch {
+    item.insuranceOptions = []
+  }
+  finally {
+    providersPending.value = false
+  }
+}
+
 function openInsurance(itemId: string) {
   insuranceDialog.itemId = itemId
   insuranceDialog.open = true
+  const item = items.value.find(entry => entry.id === itemId)
+  if (item) void loadInsuranceProviders(item)
 }
 
-function confirmInsurance(insuranceId: string | null) {
-  if (insuranceDialog.itemId) setInsurance(insuranceDialog.itemId, insuranceId)
+async function confirmInsurance(insuranceId: string | null) {
+  if (insuranceDialog.itemId) await setInsurance(insuranceDialog.itemId, insuranceId)
   insuranceDialog.open = false
 }
 
@@ -155,6 +223,7 @@ function confirmServices(ids: string[]) {
     <CartInsuranceDialog
       v-model:open="insuranceDialog.open"
       :item="insuranceItem"
+      :pending="providersPending"
       @confirm="confirmInsurance"
     />
 
