@@ -13,7 +13,7 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || "https://new.ahoma.ir/api",
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || "https://api.homacom.com/api",
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "https://homacom.ir",
     },
   },
