@@ -31,18 +31,38 @@ interface ApiWarranty {
   duration?: number | null
 }
 
+/** Mirrored manager warehouse (`ShopStoreResource`, 2026-12-16). */
 interface ApiStore {
   id: number
-  title: string
+  name?: string | null
+  address?: string | null
+  province?: string | null
+  city?: string | null
+  description?: string | null
+  logo?: string | null
+  status?: string | null
+  /** Legacy seller-store fields, kept as fallback. */
+  title?: string | null
   img?: string | null
+}
+
+interface ApiGroupPrice {
+  id?: number | null
+  title?: string | null
+  percentage?: number | string | null
+  price?: string | number | null
 }
 
 interface ApiStock {
   id: number
   customer_price?: string | number | null
-  real_price?: string | number | null
-  discount?: number | null
-  quantity?: number | null
+  off_price?: string | number | null
+  off_price_started_at?: string | null
+  off_price_finished_at?: string | null
+  off_price_active?: boolean | null
+  inventory_count?: number | null
+  floating_inventory_count?: number | null
+  group_prices?: ApiGroupPrice[] | null
   max_in_cart?: number | null
   min_in_cart?: number | null
   is_default?: string | boolean | null
@@ -97,7 +117,6 @@ interface ApiProduct {
   comments_count?: number | null
   categories?: Array<{ id: number, title: string, slug?: string }>
   brand?: { id: number, title: string, title_en?: string | null } | null
-  galleries?: Array<{ id: number, url: string, title?: string | null }>
   /**
    * Live detail field (undocumented in the OpenAPI spec). The row mirrors the
    * cart's `insurance` object: `{ provider_id, title, price_percentage, price }`.
@@ -109,6 +128,8 @@ interface ApiProduct {
     height?: number | null
     weight?: number | null
   } | null
+  /** Cheapest stock for the product (includes `group_prices`), or null. */
+  cheapest_stock?: ApiStock | null
   stocks?: ApiStock[]
   service_groups?: ApiServiceGroup[]
   questions?: ApiQuestion[]
@@ -141,6 +162,38 @@ interface ApiComment {
 function num(value: unknown): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
+}
+
+/**
+ * Effective stock price under the 2026-12-16 StockResource contract:
+ * `off_price` is the live discount price when `off_price_active` is true;
+ * `customer_price` stays the pre-discount figure.
+ */
+function stockPricing(stock?: ApiStock | null): { price: number, oldPrice?: number, discount?: number } {
+  const customerPrice = num(stock?.customer_price)
+  const offPrice = num(stock?.off_price)
+  const offActive = stock?.off_price_active === true
+    || (stock?.off_price_active == null && offPrice > 0 && offPrice < customerPrice)
+  const price = offActive && offPrice > 0 ? offPrice : customerPrice
+  const oldPrice = offActive && offPrice > 0 && offPrice < customerPrice ? customerPrice : undefined
+  const discount = oldPrice
+    ? Math.round(((oldPrice - price) / oldPrice) * 100)
+    : undefined
+
+  return { price, oldPrice, discount }
+}
+
+/** Available units hint (`inventory_count` replaces the old `quantity`). */
+function stockQuantity(stock?: ApiStock | null): number {
+  return num(stock?.inventory_count ?? (stock as { quantity?: number | string | null } | null)?.quantity)
+}
+
+function storeName(store?: ApiStore | null): string {
+  return store?.name ?? store?.title ?? 'هماکام'
+}
+
+function storeLogo(store?: ApiStore | null): string | null | undefined {
+  return store?.logo ?? store?.img
 }
 
 function uniqueColors(stocks: ApiStock[]): ProductDetailColor[] {
@@ -258,9 +311,9 @@ function mapComments(comments: ApiComment[]): { summary: CommentsSummary, items:
 }
 
 /**
- * `suggested[]` entries are now full product summaries: image, title, slug and
- * `cheapest_stock` (customer_price / quantity / min / max, or null when out of
- * stock). The «در کنارش خریداری شده» row renders them directly.
+ * `suggested[]` entries are full product summaries: image, title, slug and
+ * `cheapest_stock` (off_price* / inventory_count / group_prices, or null when
+ * out of stock). The «در کنارش خریداری شده» row renders them directly.
  */
 function mapSuggested(
   suggested: ApiSuggestedProduct[] | undefined,
@@ -268,15 +321,8 @@ function mapSuggested(
 ): ProductDetail['related'] {
   return (suggested ?? []).map((item) => {
     const stock = item.cheapest_stock
-    const price = num(stock?.customer_price)
-    const realPrice = num(stock?.real_price)
-    const oldPrice = realPrice > price ? realPrice : undefined
-    const quantity = num(stock?.quantity)
-    const discount = stock?.discount != null
-      ? num(stock.discount)
-      : oldPrice && oldPrice > price
-        ? Math.round(((oldPrice - price) / oldPrice) * 100)
-        : undefined
+    const { price, oldPrice, discount } = stockPricing(stock)
+    const quantity = stockQuantity(stock)
 
     return {
       id: item.slug || String(item.id),
@@ -294,16 +340,16 @@ function mapSuggested(
 function mapProduct(api: ApiProduct, comments: ApiComment[], apiBase: string): ProductDetail {
   const base = mockProductDetail
   const stocks = api.stocks ?? []
-  const inStockStocks = stocks.filter(stock => num(stock.quantity) > 0)
+  const inStockStocks = stocks.filter(stock => stockQuantity(stock) > 0)
   const defaultStock = inStockStocks.find(stock => stock.is_default === 'yes' || stock.is_default === true)
     ?? inStockStocks[0]
     ?? stocks.find(stock => stock.is_default === 'yes' || stock.is_default === true)
     ?? stocks[0]
 
-  const price = num(defaultStock?.customer_price)
-  const realPrice = num(defaultStock?.real_price)
-  const oldPrice = realPrice > price ? realPrice : undefined
-  const totalQuantity = stocks.reduce((sum, stock) => sum + num(stock.quantity), 0)
+  // `cheapest_stock` is the authoritative headline price on product detail.
+  const headlineStock = api.cheapest_stock ?? defaultStock
+  const { price, oldPrice } = stockPricing(headlineStock)
+  const totalQuantity = stocks.reduce((sum, stock) => sum + stockQuantity(stock), 0)
   const colors = uniqueColors(stocks)
   const warrantyOptions = uniqueWarranties(stocks)
 
@@ -319,31 +365,33 @@ function mapProduct(api: ApiProduct, comments: ApiComment[], apiBase: string): P
       || Math.round((price * num(provider.price_percentage)) / 100),
   }))
 
-  const sellers: Seller[] = stocks.map(stock => ({
-    id: `stock-${stock.id}`,
-    stockId: stock.id,
-    colorValue: stock.color?.code,
-    warrantyId: stock.warranty ? String(stock.warranty.id) : undefined,
-    name: stock.store?.title ?? 'هماکام',
-    logo: resolveMediaUrl(stock.store?.img, apiBase) || '/homacom-logo.png',
-    creditLabel: stock.warranty?.title ?? 'گارانتی',
-    info: [
-      { label: 'فروشگاه', value: stock.store?.title ?? 'هماکام' },
-      { label: 'گارانتی', value: stock.warranty?.title ?? '—' },
-      { label: 'موجودی', value: `${num(stock.quantity)} عدد` },
-      { label: 'حداکثر خرید', value: `${num(stock.max_in_cart)} عدد` },
-    ],
-    price: num(stock.customer_price),
-    oldPrice: num(stock.real_price) > num(stock.customer_price) ? num(stock.real_price) : undefined,
-    discount: stock.discount ?? undefined,
-    type: 'cash',
-  }))
+  const sellers: Seller[] = stocks.map((stock) => {
+    const sellerPricing = stockPricing(stock)
+    return {
+      id: `stock-${stock.id}`,
+      stockId: stock.id,
+      colorValue: stock.color?.code,
+      warrantyId: stock.warranty ? String(stock.warranty.id) : undefined,
+      name: storeName(stock.store),
+      logo: resolveMediaUrl(storeLogo(stock.store), apiBase) || '/homacom-logo.png',
+      creditLabel: stock.warranty?.title ?? 'گارانتی',
+      info: [
+        { label: 'فروشگاه', value: storeName(stock.store) },
+        { label: 'گارانتی', value: stock.warranty?.title ?? '—' },
+        { label: 'موجودی', value: `${stockQuantity(stock)} عدد` },
+        { label: 'حداکثر خرید', value: `${num(stock.max_in_cart)} عدد` },
+      ],
+      price: sellerPricing.price,
+      oldPrice: sellerPricing.oldPrice,
+      discount: sellerPricing.discount,
+      type: 'cash' as const,
+    }
+  })
 
-  const images: GalleryItem[] = (api.galleries ?? [])
-    .filter(gallery => !!gallery.url)
-    .map(gallery => ({ type: 'image', src: resolveMediaUrl(gallery.url, apiBase) }))
-
-  if (!images.length && api.img)
+  // `galleries` was removed from ProductResource/ProductDetailResource; the
+  // main `img` is the only API image now.
+  const images: GalleryItem[] = []
+  if (api.img)
     images.push({ type: 'image', src: resolveMediaUrl(api.img, apiBase) })
   if (!images.length)
     images.push(...base.images)

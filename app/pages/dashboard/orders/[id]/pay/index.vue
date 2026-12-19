@@ -147,6 +147,12 @@ useHead({
                   <div class="flex flex-col gap-1">
                     <span class="text-[13px] font-bold text-T-900">{{ method.title }}</span>
                     <span class="text-[11.5px] text-T-600">{{ method.description || method.typeFa }}</span>
+                    <span
+                      v-if="method.percentage"
+                      class="text-[11.5px] font-semibold text-[#5A6AFF]"
+                    >
+                      {{ toPersianDigits(method.percentage) }}٪ سود پرداخت
+                    </span>
                   </div>
                 </div>
 

@@ -31,6 +31,8 @@ interface ApiOrderItem {
   fee?: number | string | null
   shipping_price?: number | string | null
   payable_price?: number | string | null
+  /** Which price slot the line sold at (`normal | floating`). */
+  price_type?: string | null
   /** `{ provider_id, title, price }` or `null`. */
   insurance?: { provider_id?: number | null, title?: string | null, price?: number | string | null } | null
   status?: string | null
@@ -138,7 +140,6 @@ interface ApiOrder {
   gate?: string | null
   /** Shipping block. */
   shipping_title?: string | null
-  carrier_id?: number | null
   carrier_title?: string | null
   send_mode?: string | null
   posted_type?: string | null
@@ -269,6 +270,7 @@ function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
     productCode: product?.product_code ?? product?.slug ?? (product?.id != null ? String(product.id) : ''),
     quantity: num(item.count),
     price: num(item.customer_price),
+    priceType: item.price_type === 'floating' ? 'floating' : item.price_type === 'normal' ? 'normal' : undefined,
     insurance: item.insurance
       ? { title: text(item.insurance.title), price: num(item.insurance.price) }
       : undefined,

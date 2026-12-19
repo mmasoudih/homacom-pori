@@ -9,11 +9,21 @@ import { cn } from '~/lib/utils'
 import plusIcon from '../../../public/icons/faq-accordion-plus.svg?raw'
 import minusIcon from '../../../public/icons/faq-accordion-minus.svg?raw'
 
+export type FaqType = 'installment' | 'collaboration' | 'other'
+
 export interface FaqItem {
   question: string
   answer: string
   /** Matches a `ChipItem.id` so the FAQ list can be filtered by category. */
   categoryId?: string
+  /** `FaqResource.type` (2026-12-16): badge + type filter. */
+  type?: FaqType
+}
+
+const faqTypeLabels: Record<FaqType, string> = {
+  installment: 'اقساطی',
+  collaboration: 'همکاری',
+  other: 'سایر',
 }
 
 const props = withDefaults(defineProps<{
@@ -55,6 +65,12 @@ const defaultValue = ref(props.defaultOpen >= 0 ? `item-${props.defaultOpen}` : 
           >
             {{ item.question }}
           </UiTypography>
+          <span
+            v-if="item.type"
+            class="shrink-0 rounded-full bg-T-200 px-2.5 py-1 text-[11.5px] font-medium text-T-800"
+          >
+            {{ faqTypeLabels[item.type] }}
+          </span>
         </div>
 
         <template #icon>

@@ -9,8 +9,15 @@ interface ApiFavoriteProduct {
   colors?: Array<{ code?: string | null, title?: string | null }>
   cheapest_stock?: {
     customer_price?: string | number | null
-    discount?: number | null
-    quantity?: number | null
+    off_price?: string | number | null
+    off_price_active?: boolean | null
+    inventory_count?: number | null
+    group_prices?: Array<{
+      id?: number | null
+      title?: string | null
+      percentage?: number | string | null
+      price?: string | number | null
+    }> | null
   } | null
 }
 
@@ -30,10 +37,13 @@ function num(value: unknown): number {
 
 function mapFavoriteProduct(item: ApiFavoriteProduct, apiBase: string): Product {
   const stock = item.cheapest_stock
-  const price = num(stock?.customer_price)
-  const discountPercent = num(stock?.discount)
-  const oldPrice = discountPercent > 0 && discountPercent < 100 && price > 0
-    ? Math.round(price / (1 - discountPercent / 100))
+  const customerPrice = num(stock?.customer_price)
+  const offPrice = num(stock?.off_price)
+  const offActive = stock?.off_price_active === true && offPrice > 0 && offPrice < customerPrice
+  const price = offActive ? offPrice : customerPrice
+  const oldPrice = offActive ? customerPrice : undefined
+  const discountPercent = oldPrice && oldPrice > 0
+    ? Math.round(((oldPrice - price) / oldPrice) * 100)
     : undefined
 
   return {
@@ -41,8 +51,8 @@ function mapFavoriteProduct(item: ApiFavoriteProduct, apiBase: string): Product 
     title: item.title,
     image: resolveMediaUrl(item.img, apiBase),
     price,
-    oldPrice: oldPrice && oldPrice > price ? oldPrice : undefined,
-    discount: oldPrice && oldPrice > price ? Math.round(discountPercent) : undefined,
+    oldPrice,
+    discount: discountPercent && discountPercent > 0 ? discountPercent : undefined,
     colors: (item.colors ?? [])
       .map(color => color.code)
       .filter((code): code is string => !!code),

@@ -41,6 +41,8 @@ export interface OrderItem {
   productCode: string
   quantity: number
   price: number
+  /** `UserOrderItemResource.price_type`: `floating` when sold with a live discount. */
+  priceType?: 'normal' | 'floating'
   /** Optional per-line insurance (`UserOrderItemResource.insurance`). */
   insurance?: { title: string; price: number }
   rating?: 'angry' | 'sad' | 'neutral' | 'happy' | 'love'

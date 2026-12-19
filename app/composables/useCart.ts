@@ -48,15 +48,16 @@ interface ApiCartService {
 
 interface ApiCartItem {
   id: number
-  cart_id?: number | null
   title: string
   image?: string | null
-  product_id?: number | null
   product_slug?: string | null
-  stock_id?: number | null
   related_cart_item_id?: number | null
-  customer_price?: string | number | null
-  real_price?: string | number | null
+  /** Renamed from `customer_price` (2026-12-16 contract). */
+  price?: string | number | null
+  /** Price before the payment-group surcharge. */
+  base_price?: string | number | null
+  /** The stock's live discount price, or null. */
+  off_price?: string | number | null
   quantity: number
   line_total?: string | number | null
   services_total?: string | number | null
@@ -71,17 +72,47 @@ interface ApiCartItem {
   stock?: {
     id: number
     customer_price?: string | number | null
-    real_price?: string | number | null
-    discount?: number | null
+    off_price?: string | number | null
+    off_price_started_at?: string | null
+    off_price_finished_at?: string | null
+    off_price_active?: boolean | null
+    inventory_count?: number | null
+    floating_inventory_count?: number | null
+    group_prices?: Array<{
+      id?: number | null
+      title?: string | null
+      percentage?: number | string | null
+      price?: string | number | null
+    }> | null
     max_in_cart?: number | null
     min_in_cart?: number | null
-    quantity?: number | null
     color?: { title?: string | null, code?: string | null } | null
     warranty?: { title?: string | null } | null
-    store?: { title?: string | null } | null
+    /** Mirrored manager warehouse (`ShopStoreResource`, 2026-12-16). */
+    store?: { name?: string | null, logo?: string | null } | null
   } | null
   color?: { title?: string | null, code?: string | null } | null
   warranty?: { title?: string | null } | null
+}
+
+/** `PaymentMethodResource` as embedded in `CartResource.payment_method`. */
+export interface ApiCartPaymentMethod {
+  id?: number | null
+  key?: string | null
+  title?: string | null
+  image?: string | null
+  description?: string | null
+  type?: { value?: string | null, label?: string | null } | string | null
+  bank_accounts?: Array<{
+    id?: number | null
+    title?: string | null
+    bank_name?: string | null
+    account_number?: string | null
+    sheba_number?: string | null
+    card_number?: string | null
+    status?: string | null
+    sort?: number | null
+  }> | null
 }
 
 interface ApiDeliveryPeriod {
@@ -143,8 +174,8 @@ export interface CartSelection {
   deliveryPeriodId: number | null
   deliveryPeriodLabel: string
   addressId: number | null
-  paymentMethod: string | null
-  paymentMethodFa: string | null
+  /** `CartResource.payment_method` is a `PaymentMethodResource` object or null. */
+  paymentMethod: ApiCartPaymentMethod | null
 }
 
 interface ApiCart {
@@ -153,8 +184,7 @@ interface ApiCart {
   status?: string | null
   items?: ApiCartItem[]
   address?: ApiCartAddress | null
-  payment_method?: string | null
-  payment_method_fa?: string | null
+  payment_method?: ApiCartPaymentMethod | string | null
   shipping?: ApiCartShipping | null
   delivery_period?: ApiDeliveryPeriod | null
   receive_date?: string | null
@@ -216,13 +246,16 @@ function mapCartItem(item: ApiCartItem, apiBase: string): CartItem {
   const stock = item.stock
   const color = item.color ?? stock?.color
   const warranty = item.warranty ?? stock?.warranty
-  const price = num(item.customer_price ?? stock?.customer_price)
-  const realPrice = num(item.real_price ?? stock?.real_price)
+  const price = num(item.price ?? item.base_price ?? stock?.customer_price)
+  const offPrice = num(item.off_price ?? stock?.off_price)
+  // `off_price` is the stock's live discount price; show it as the struck
+  // price only when it actually exceeds the charged line price.
+  const oldPrice = offPrice > price ? offPrice : undefined
 
   return {
     id: String(item.id),
     apiId: item.id,
-    stockId: item.stock_id ?? stock?.id,
+    stockId: stock?.id,
     productSlug: item.product_slug ?? undefined,
     title: item.title,
     href: item.product_slug ? `/product/${item.product_slug}` : '#',
@@ -230,12 +263,12 @@ function mapCartItem(item: ApiCartItem, apiBase: string): CartItem {
     color: { name: color?.title ?? '', value: color?.code ?? '' },
     warranty: warranty?.title ?? '',
     price,
-    oldPrice: realPrice > price ? realPrice : undefined,
-    discount: stock?.discount ?? undefined,
+    oldPrice,
+    discount: oldPrice ? getDiscountPercent(price, oldPrice) ?? undefined : undefined,
     quantity: num(item.quantity),
     minQuantity: num(stock?.min_in_cart) || undefined,
     maxQuantity: stock?.max_in_cart ?? undefined,
-    sellerName: stock?.store?.title ?? undefined,
+    sellerName: stock?.store?.name ?? undefined,
     insurance: mapInsurance(item.insurance),
     // Providers are not part of the cart line; the dialog fills them from the
     // product detail (`insurance_providers`) on demand.
@@ -270,7 +303,6 @@ export function useCart() {
     deliveryPeriodLabel: '',
     addressId: null,
     paymentMethod: null,
-    paymentMethodFa: null,
   }))
 
   function ensureCartToken(): string {
@@ -315,6 +347,12 @@ export function useCart() {
   function applySelection(cart: ApiCart) {
     const shipping = cart.shipping ?? null
     const period = cart.delivery_period ?? shipping?.delivery_period ?? null
+    const rawPayment = cart.payment_method ?? null
+    const paymentMethod: ApiCartPaymentMethod | null = rawPayment && typeof rawPayment === 'object'
+      ? rawPayment
+      : rawPayment
+        ? { title: rawPayment }
+        : null
 
     selection.value = {
       shippingId: shipping?.id ?? null,
@@ -323,8 +361,7 @@ export function useCart() {
       deliveryPeriodId: period?.id ?? null,
       deliveryPeriodLabel: period ? `${clock(period.start_time)} الی ${clock(period.end_time)}` : '',
       addressId: cart.address?.id ?? null,
-      paymentMethod: cart.payment_method ?? null,
-      paymentMethodFa: cart.payment_method_fa ?? null,
+      paymentMethod,
     }
   }
 
@@ -702,7 +739,6 @@ export function useCart() {
       deliveryPeriodLabel: '',
       addressId: null,
       paymentMethod: null,
-      paymentMethodFa: null,
     }
     persist()
   }
@@ -735,10 +771,22 @@ export function useCart() {
     applyCart(res.data)
   }
 
-  /** Choose the payment method for the cart. */
-  async function setPaymentMethod(method: 'online' | 'pay_in_delivery' | 'pay_in_person' | 'mixed' | 'manual') {
+  /**
+   * Choose the payment method for the cart.
+   *
+   * Since 2026-12-16 the route requires a Sanctum token and takes
+   * `payment_method_id` (the id from the grouped `/public/payment-methods`
+   * payload) so the cart can apply that group's surcharge to every line.
+   */
+  async function setPaymentMethod(input: {
+    paymentMethodId: number | string | null | undefined
+    paymentMethod?: string
+  }) {
+    const id = Number(input.paymentMethodId)
+    if (!Number.isFinite(id) || id <= 0) return
     const res = await api.post<ApiCart>('/cart/set-payment-method', {
-      payment_method: method,
+      payment_method: input.paymentMethod ?? 'online',
+      payment_method_id: id,
       cart_token: ensureCartToken(),
     })
     applyCart(res.data)

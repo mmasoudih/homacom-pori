@@ -29,7 +29,15 @@ interface ApiStockColor {
 interface ApiStock {
   id?: number
   customer_price?: string | number | null
-  discount?: string | number | null
+  off_price?: string | number | null
+  off_price_active?: boolean | null
+  inventory_count?: number | null
+  group_prices?: Array<{
+    id?: number | null
+    title?: string | null
+    percentage?: number | string | null
+    price?: string | number | null
+  }> | null
   color?: ApiStockColor | null
 }
 
@@ -88,10 +96,14 @@ function mapRecentlyViewed(row: ApiVisited, apiBase: string): RecentlyViewedProd
   const product = row.product
   if (!product?.slug) return null
 
-  const price = num(product.cheapest_stock?.customer_price)
-  const discount = num(product.cheapest_stock?.discount)
-  const oldPrice = discount > 0 && discount < 100 && price > 0
-    ? Math.round(price / (1 - discount / 100))
+  const customerPrice = num(product.cheapest_stock?.customer_price)
+  const offPrice = num(product.cheapest_stock?.off_price)
+  const offActive = product.cheapest_stock?.off_price_active === true
+    && offPrice > 0 && offPrice < customerPrice
+  const price = offActive ? offPrice : customerPrice
+  const oldPrice = offActive ? customerPrice : undefined
+  const discount = oldPrice && oldPrice > 0
+    ? Math.round(((oldPrice - price) / oldPrice) * 100)
     : undefined
 
   const colors = [...new Set(
@@ -107,8 +119,8 @@ function mapRecentlyViewed(row: ApiVisited, apiBase: string): RecentlyViewedProd
       title: product.title,
       image: resolveMediaUrl(product.img, apiBase),
       price,
-      oldPrice: oldPrice && oldPrice > price ? oldPrice : undefined,
-      discount: oldPrice && oldPrice > price ? discount : undefined,
+      oldPrice,
+      discount,
       colors,
     },
     lastVisitedAt: row.last_visited_at ?? '',

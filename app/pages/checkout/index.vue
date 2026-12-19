@@ -124,10 +124,13 @@ watch(addressId, (id) => {
   persistAddress(id).catch(() => {})
 }, { immediate: true })
 
-watch(paymentMethod, (method) => {
-  const apiMethod = method === 'online' || method === 'wallet' ? 'online' : 'mixed'
-  persistPaymentMethod(apiMethod).catch(() => {})
-})
+watch([paymentMethodId, paymentMethod], ([id, method]) => {
+  if (!import.meta.client || !/^\d+$/.test(id)) return
+  // The route now needs a bearer token and `payment_method_id`; the returned
+  // CartResource re-prices every line with the method group's surcharge.
+  const legacyMethod = method === 'online' || method === 'wallet' ? 'online' : 'mixed'
+  persistPaymentMethod({ paymentMethodId: id, paymentMethod: legacyMethod }).catch(() => {})
+}, { immediate: true })
 
 onMounted(() => {
   if (isEmpty.value) navigateTo('/cart')

@@ -3,7 +3,7 @@ import { IconBuildingBank } from '@tabler/icons-vue'
 import type { InstallmentProvider, PaymentGateway } from '~/data/checkout'
 import type { PaymentMethod } from '~/composables/useCheckout'
 import type { BankAccount } from '~/composables/useShopOptions'
-import { formatPriceFa } from '~/utils/format'
+import { formatPriceFa, toPersianDigits } from '~/utils/format'
 
 const props = defineProps<{
   method: PaymentMethod
@@ -169,6 +169,15 @@ const visibleMethods = computed(() =>
             <UiTypography as="span" size="md" color="muted" class="leading-[15px]">
               {{ gateway.subtitle }}
             </UiTypography>
+            <UiTypography
+              v-if="gateway.surchargePercent"
+              as="span"
+              size="sm"
+              weight="semibold"
+              class="text-[#5A6AFF]"
+            >
+              {{ toPersianDigits(gateway.surchargePercent) }}٪ سود پرداخت
+            </UiTypography>
           </span>
         </button>
       </div>
@@ -213,6 +222,12 @@ const visibleMethods = computed(() =>
               <span v-if="provider.monthly" class="truncate">{{ provider.monthly }}</span>
               <span v-if="provider.monthly && provider.terms" class="text-T-400">|</span>
               <span v-if="provider.terms" class="shrink-0">{{ provider.terms }}</span>
+              <span
+                v-if="provider.surchargePercent"
+                class="shrink-0 font-semibold text-[#5A6AFF]"
+              >
+                {{ toPersianDigits(provider.surchargePercent) }}٪
+              </span>
             </span>
           </span>
 

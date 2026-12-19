@@ -5,8 +5,16 @@ import { resolveMediaUrl } from '~/utils/media'
 interface ApiCheapestStock {
   id: number
   customer_price?: string | number | null
-  discount?: number | null
-  quantity?: number | null
+  off_price?: string | number | null
+  off_price_active?: boolean | null
+  inventory_count?: number | null
+  floating_inventory_count?: number | null
+  group_prices?: Array<{
+    id?: number | null
+    title?: string | null
+    percentage?: number | string | null
+    price?: string | number | null
+  }> | null
   min_in_cart?: number | null
   max_in_cart?: number | null
   is_default?: string | boolean | null
@@ -95,22 +103,21 @@ export function useProductCatalog() {
   const apiBase = String(config.public.apiBase || '')
 
   /**
-   * `cheapest_stock` carries the price and the purchase bounds, but the list
-   * payload has no `real_price`, so the struck-through price is derived from
-   * the percentage discount.
+   * `cheapest_stock` carries `customer_price` (pre-discount) and `off_price`
+   * (the live discount price when `off_price_active`), plus `inventory_count`.
+   * Derive the struck-through price and discount percent from the two prices.
    */
   function listPrice(stock?: ApiCheapestStock | null) {
-    const price = num(stock?.customer_price)
-    const discount = num(stock?.discount)
-    const oldPrice = discount > 0 && discount < 100 && price > 0
-      ? Math.round(price / (1 - discount / 100))
+    const customerPrice = num(stock?.customer_price)
+    const offPrice = num(stock?.off_price)
+    const offActive = stock?.off_price_active === true && offPrice > 0 && offPrice < customerPrice
+    const price = offActive ? offPrice : customerPrice
+    const oldPrice = offActive ? customerPrice : undefined
+    const discount = oldPrice && oldPrice > 0
+      ? Math.round(((oldPrice - price) / oldPrice) * 100)
       : undefined
 
-    return {
-      price,
-      oldPrice: oldPrice && oldPrice > price ? oldPrice : undefined,
-      discount: oldPrice && oldPrice > price ? Math.round(discount) : undefined,
-    }
+    return { price, oldPrice, discount }
   }
 
   async function fetchList(
@@ -148,7 +155,7 @@ export function useProductCatalog() {
       const price = listPrice(stock)
       const brandId = mapBrandId(item.brand?.title)
       const createdAt = item.created_at ? new Date(item.created_at).getTime() : 0
-      const quantity = num(stock?.quantity)
+      const quantity = num(stock?.inventory_count)
 
       return {
         id: item.slug,

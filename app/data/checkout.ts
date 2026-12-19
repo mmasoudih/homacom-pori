@@ -67,6 +67,8 @@ export interface PaymentGateway {
   title: string
   subtitle: string
   logo: string
+  /** Payment-group surcharge applied to every cart line (`PaymentMethodGroupResource.percentage`). */
+  surchargePercent?: number
 }
 
 export interface InstallmentProvider {
@@ -76,6 +78,8 @@ export interface InstallmentProvider {
   monthly: string
   terms: string
   logo: string
+  /** Payment-group surcharge applied to every cart line. */
+  surchargePercent?: number
 }
 
 export interface CreditProvider {

@@ -12,10 +12,27 @@ const { faqContent } = useFaqs()
 const breadcrumb = useBreadcrumb()
 
 const activeCategory = ref(-1)
+const activeType = ref('')
 const searchQuery = ref('')
 
 const categories = computed(() => faqContent.value.categories)
 const items = computed(() => faqContent.value.items)
+
+const typeLabels: Record<string, string> = {
+  installment: 'اقساطی',
+  collaboration: 'همکاری',
+  other: 'سایر',
+}
+
+/** `FaqResource.type` values present in the response (installment / collaboration / other). */
+const typeFilters = computed(() => {
+  const present = [...new Set(items.value.map(item => item.type).filter((v): v is NonNullable<typeof v> => !!v))]
+  if (!present.length) return []
+  return [
+    { id: '', label: 'همه', icon: 'tag' },
+    ...present.map(type => ({ id: type, label: typeLabels[type] ?? type, icon: 'tag' })),
+  ]
+})
 
 const filteredItems = computed(() => {
   const q = searchQuery.value.trim()
@@ -23,8 +40,9 @@ const filteredItems = computed(() => {
 
   return items.value.filter((item) => {
     const matchesCategory = !categoryId || item.categoryId === categoryId
+    const matchesType = !activeType.value || item.type === activeType.value
     const matchesQuery = !q || item.question.includes(q) || item.answer.includes(q)
-    return matchesCategory && matchesQuery
+    return matchesCategory && matchesType && matchesQuery
   })
 })
 </script>
@@ -82,6 +100,16 @@ const filteredItems = computed(() => {
         class="faq-chips mt-8 w-full max-w-[1440px] px-4 lg:mt-10 lg:px-6"
         content-color="default"
         @select="(i: number) => (activeCategory = activeCategory === i ? -1 : i)"
+      />
+
+      <!-- FAQ type filter (API `type`: installment / collaboration / other) -->
+      <PagesChipRow
+        v-if="typeFilters.length > 1"
+        :active="typeFilters.findIndex(item => item.id === activeType)"
+        :items="typeFilters"
+        class="faq-chips mt-4 w-full max-w-[1440px] px-4 lg:mt-5 lg:px-6"
+        content-color="default"
+        @select="(i: number) => (activeType = typeFilters[i]?.id === activeType ? '' : (typeFilters[i]?.id ?? ''))"
       />
 
       <!-- FAQ accordion -->

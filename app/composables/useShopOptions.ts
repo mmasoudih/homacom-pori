@@ -66,6 +66,21 @@ interface ApiPaymentMethod {
   bank_accounts?: ApiBankAccount[] | null
 }
 
+/**
+ * `PaymentMethodGroupResource` — the 2026-12-16 payload of
+ * `GET /api/public/payment-methods`. `percentage` is the group's surcharge
+ * added on top of every cart line; a trailing group with `id: null` holds the
+ * methods that belong to no group.
+ */
+interface ApiPaymentMethodGroup {
+  id?: number | null
+  title?: string | null
+  percentage?: string | number | null
+  payment_methods?: ApiPaymentMethod[] | null
+}
+
+type ApiPaymentMethodsResponse = ApiPaymentMethodGroup[] | ApiPaymentMethod[]
+
 export type PaymentOptionType = 'online' | 'wallet' | 'installment' | 'bank_transfer'
 
 /** One shop bank account, rendered on the bank-transfer checkout step. */
@@ -93,6 +108,10 @@ export interface PaymentOption {
   logo: string
   type: PaymentOptionType
   typeFa: string
+  /** Group title (`PaymentMethodGroupResource.title`), `null` for ungrouped. */
+  groupTitle: string | null
+  /** Group surcharge percentage added to every cart line (0 = none). */
+  percentage: number
   /** Empty unless the method is `bank_transfer`. */
   bankAccounts: BankAccount[]
 }
@@ -197,7 +216,11 @@ function mapBankAccounts(row: ApiPaymentMethod): BankAccount[] {
     .filter(account => account.status !== 'inactive')
 }
 
-function mapPaymentOption(row: ApiPaymentMethod, apiBase: string): PaymentOption {
+function mapPaymentOption(
+  row: ApiPaymentMethod,
+  apiBase: string,
+  group: { title: string | null, percentage: number },
+): PaymentOption {
   const type = paymentTypeOf(row)
   const fallbackLogo = type.value === 'installment' ? INSTALLMENT_LOGOS[row.key] : GATEWAY_LOGOS[row.key]
 
@@ -209,14 +232,31 @@ function mapPaymentOption(row: ApiPaymentMethod, apiBase: string): PaymentOption
     logo: resolveMediaUrl(row.image, apiBase) || fallbackLogo || '',
     type: type.value,
     typeFa: type.label,
+    groupTitle: group.title,
+    percentage: group.percentage,
     bankAccounts: mapBankAccounts(row),
   }
+}
+
+/**
+ * Normalise the grouped payment-methods payload.
+ *
+ * The live response is `PaymentMethodGroupResource[]`; the pre-2026-12-16 flat
+ * array is still tolerated so a cached/older response cannot blank the picker.
+ */
+function normalizePaymentGroups(rows: ApiPaymentMethodsResponse): ApiPaymentMethodGroup[] {
+  if (!rows.length) return []
+  const first = rows[0] as Partial<ApiPaymentMethodGroup> & Partial<ApiPaymentMethod>
+  if ('payment_methods' in first || Array.isArray(first.payment_methods)) {
+    return rows as ApiPaymentMethodGroup[]
+  }
+  return [{ id: null, title: null, percentage: 0, payment_methods: rows as ApiPaymentMethod[] }]
 }
 
 interface ShopOptionsPayload {
   shipping: ApiShippingMethod[]
   periods: ApiDeliveryPeriod[]
-  payments: ApiPaymentMethod[]
+  payments: ApiPaymentMethodsResponse
 }
 
 const EMPTY_OPTIONS: ShopOptionsPayload = { shipping: [], periods: [], payments: [] }
@@ -239,7 +279,7 @@ export function useShopOptions() {
       const [shipping, periods, payments] = await Promise.allSettled([
         api.get<ApiShippingMethod[]>('/public/shipping-methods'),
         api.get<ApiDeliveryPeriod[]>('/public/delivery-periods'),
-        api.get<ApiPaymentMethod[]>('/public/payment-methods'),
+        api.get<ApiPaymentMethodsResponse>('/public/payment-methods'),
       ])
 
       return {
@@ -265,7 +305,15 @@ export function useShopOptions() {
 
   const paymentOptions = computed<PaymentOption[]>(() => {
     const rows = data.value?.payments ?? []
-    if (!rows.length) {
+    const options = normalizePaymentGroups(rows).flatMap(group =>
+      (group.payment_methods ?? []).map(row =>
+        mapPaymentOption(row, apiBase, {
+          title: group.title ?? null,
+          percentage: num(group.percentage),
+        }),
+      ),
+    )
+    if (!options.length) {
       return [
         ...fallbackGateways.map(gateway => ({
           id: gateway.id,
@@ -275,6 +323,8 @@ export function useShopOptions() {
           logo: gateway.logo,
           type: 'online' as const,
           typeFa: 'پرداخت آنلاین',
+          groupTitle: null,
+          percentage: 0,
           bankAccounts: [],
         })),
         ...fallbackInstallments.map(provider => ({
@@ -285,11 +335,13 @@ export function useShopOptions() {
           logo: provider.logo,
           type: 'installment' as const,
           typeFa: provider.badge,
+          groupTitle: null,
+          percentage: 0,
           bankAccounts: [],
         })),
       ]
     }
-    return rows.map(row => mapPaymentOption(row, apiBase))
+    return options
   })
 
   const gateways = computed<PaymentGateway[]>(() =>
@@ -300,6 +352,7 @@ export function useShopOptions() {
         title: option.title,
         subtitle: option.description || option.typeFa,
         logo: option.logo,
+        surchargePercent: option.percentage || undefined,
       })),
   )
 
@@ -313,6 +366,7 @@ export function useShopOptions() {
         monthly: '',
         terms: option.description || option.typeFa,
         logo: option.logo,
+        surchargePercent: option.percentage || undefined,
       })),
   )
 

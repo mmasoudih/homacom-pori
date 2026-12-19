@@ -1,4 +1,4 @@
-import type { FaqItem } from '~/components/pages/FaqAccordion.vue'
+import type { FaqItem, FaqType } from '~/components/pages/FaqAccordion.vue'
 import type { ChipItem } from '~/components/pages/ChipRow.vue'
 import type { SearchColorOption } from '~/data/search'
 import { searchColorOptions } from '~/data/search'
@@ -115,8 +115,17 @@ interface ApiFaqSubject {
     id: number
     question: string
     answer: string
+    /** Nested since 2026-12-16 (was flat `seo_title` / `seo_description`). */
+    seo?: {
+      seo_img?: string | null
+      seo_title?: string | null
+      seo_description?: string | null
+    } | null
+    type?: string | null
   }>
 }
+
+const FAQ_TYPES: FaqType[] = ['installment', 'collaboration', 'other']
 
 const faqIcons = ['package', 'credit', 'delivery', 'return', 'user', 'tag', 'products'] as const
 
@@ -176,10 +185,12 @@ export function useFaqs() {
         })
 
         for (const item of subject.items ?? []) {
+          const type = FAQ_TYPES.includes(item.type as FaqType) ? item.type as FaqType : undefined
           items.push({
             categoryId: id,
             question: item.question,
             answer: item.answer,
+            ...(type ? { type } : {}),
           })
         }
       })
