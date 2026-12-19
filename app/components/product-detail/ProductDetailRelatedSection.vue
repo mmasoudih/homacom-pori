@@ -15,7 +15,7 @@ const props = withDefaults(
 </script>
 
 <template>
-  <section :class="cn('flex w-full flex-col gap-4', props.class)">
+  <section v-if="products.length" :class="cn('flex w-full flex-col gap-4', props.class)">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
         <span class="h-[18px] w-1 rounded-full bg-R-300" />
@@ -38,13 +38,7 @@ const props = withDefaults(
           class="w-[184px] shrink-0 basis-auto ps-3 lg:w-[254px] lg:ps-4"
         >
           <NuxtLink :to="`/product/${item.id}`" class="relative block h-full">
-            <Product :product="item" class="h-full" />
-            <span
-              v-if="item.inStock === false"
-              class="absolute bottom-2 start-2 rounded-lg bg-T-200 px-2 py-0.5 text-[12px] font-bold text-T-600"
-            >
-              ناموجود
-            </span>
+            <Product :product="{ ...item, unavailable: item.inStock === false }" class="h-full" />
           </NuxtLink>
         </CarouselItem>
       </CarouselContent>

@@ -15,7 +15,7 @@ import {
   IconZoomIn,
 } from '@tabler/icons-vue'
 import Fade from 'embla-carousel-fade'
-import type { ProductDetail, ServiceCatalogItem } from '~/data/product'
+import type { ProductDetail, Seller, ServiceCatalogItem } from '~/data/product'
 import { formatPrice } from '~/utils/format'
 import { getDiscountPercent } from '~/utils/product'
 import { cn } from '~/lib/utils'
@@ -30,11 +30,12 @@ const props = withDefaults(
     selectedWarrantyId: string
     selectedColor: string
     selectedInsuranceId: string | null
+    selectedStock?: Seller
     addedServices: ServiceCatalogItem[]
     activeTab: 'review' | 'specs' | 'comments'
     class?: string
   }>(),
-  { class: '' },
+  { selectedStock: undefined, class: '' },
 )
 
 const emit = defineEmits<{
@@ -71,7 +72,13 @@ function openLightbox(index: number) {
 }
 
 const discountPercent = computed(() =>
-  getDiscountPercent(props.product.price, props.product.oldPrice ?? 0),
+  getDiscountPercent(
+    props.selectedStock?.price ?? props.product.price,
+    props.selectedStock?.oldPrice ?? props.product.oldPrice ?? 0,
+  ),
+)
+const discountOldPrice = computed(() =>
+  props.selectedStock?.oldPrice ?? props.product.oldPrice,
 )
 const selectedColorName = computed(
   () => props.product.colors.find(c => c.value === props.selectedColor)?.name ?? '',
@@ -188,9 +195,9 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
     </Carousel>
 
     <!-- Discount badge -->
-    <div v-if="product.oldPrice" class="flex justify-start bg-T-50 px-4 pb-3 pt-1">
+    <div v-if="discountOldPrice" class="flex justify-start bg-T-50 px-4 pb-3 pt-1">
       <span class="flex h-6 items-center rounded-lg bg-R-300 px-2 text-[12px] font-extrabold text-white">
-        ٪{{ discountPercent ?? 30 }}
+        ٪{{ discountPercent }}
       </span>
     </div>
 
@@ -207,6 +214,15 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
       <!-- Title -->
       <h1 class="text-[16px] font-bold leading-[26px] text-T-900">{{ product.title }}</h1>
       <p dir="ltr" class="mt-1.5 text-start font-inter text-[11px] text-T-700">{{ product.englishTitle }}</p>
+      <div v-if="product.tags?.length" class="mt-2 flex flex-wrap items-center gap-1.5">
+        <span
+          v-for="tag in product.tags"
+          :key="tag"
+          class="flex h-[24px] items-center rounded-full bg-T-200 px-2.5 text-[10.5px] font-medium text-T-700"
+        >
+          #{{ tag }}
+        </span>
+      </div>
 
       <div class="my-4 h-px w-full bg-T-300" />
 
@@ -251,9 +267,10 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
               v-for="color in product.colors"
               :key="color.value"
               type="button"
-              class="flex h-[38px] items-center gap-2 rounded-lg border px-3 transition-colors"
+              class="flex h-[38px] items-center gap-2 rounded-lg border px-3 transition-colors disabled:cursor-not-allowed disabled:opacity-45"
               :class="selectedColor === color.value ? 'border-R-300' : 'border-T-300'"
               :aria-pressed="selectedColor === color.value"
+              :disabled="color.inStock === false"
               @click="emit('update:selectedColor', color.value)"
             >
               <span
@@ -282,9 +299,10 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
               v-for="option in product.warrantyOptions"
               :key="option.id"
               type="button"
-              class="flex h-[38px] items-center justify-between gap-2 rounded-lg border px-3 transition-colors"
+              class="flex h-[38px] items-center justify-between gap-2 rounded-lg border px-3 transition-colors disabled:cursor-not-allowed disabled:opacity-45"
               :class="selectedWarrantyId === option.id ? 'border-R-300' : 'border-T-300'"
               :aria-pressed="selectedWarrantyId === option.id"
+              :disabled="option.inStock === false"
               @click="emit('update:selectedWarrantyId', option.id)"
             >
               <span
@@ -309,13 +327,13 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
           <p class="text-[13px] text-T-900">
             بیمه: <span class="text-[12px] text-T-700">({{ selectedInsuranceName || 'بدون بیمه' }})</span>
           </p>
-          <!-- contract-gap: insurance_providers (GET /products/{slug}) -->
-          <UiContractGap
+          <p
             v-if="!product.insuranceOptions.length"
-            field="insurance_providers"
-            note="product detail returned no policy rows"
-          />
-          <div class="flex flex-col gap-2">
+            class="text-[11.5px] text-T-700"
+          >
+            بیمه‌ای برای این کالا ارائه نشده است.
+          </p>
+          <div v-else class="flex flex-col gap-2">
             <button
               v-for="option in product.insuranceOptions"
               :key="option.id"
@@ -336,6 +354,12 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span class="truncate text-[12.5px] text-T-900">{{ option.name }}</span>
+                <span
+                  v-if="option.description"
+                  class="line-clamp-2 text-[10.5px] leading-4 text-T-700"
+                >
+                  {{ option.description }}
+                </span>
                 <span class="flex items-center gap-2">
                   <template v-if="option.oldPrice">
                     <span class="text-[12px] text-T-600 line-through">{{ formatPrice(option.oldPrice) }}</span>
@@ -359,6 +383,7 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
           </div>
         </div>
 
+        <template v-if="product.serviceCatalog.length">
         <!-- Services -->
         <div class="mt-6 flex items-center justify-between border-t border-T-300 py-3.5">
           <h2 class="text-[13.5px] font-bold text-T-900">خدمت و لوازم جانبی</h2>
@@ -425,6 +450,7 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
             </button>
           </template>
         </div>
+        </template>
       </template>
 
       <!-- Spec chips -->
@@ -444,6 +470,7 @@ function pickTab(id: 'review' | 'specs' | 'comments') {
 
       <!-- Sellers banner -->
       <button
+        v-if="product.sellers.length"
         type="button"
         class="mt-5 flex h-[41px] w-full items-center justify-between rounded-xl bg-[#EAECFF] px-3.5"
         @click="emit('open-sellers')"

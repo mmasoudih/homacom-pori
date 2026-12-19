@@ -39,12 +39,13 @@ const props = withDefaults(
           <IconMessageCircle2 class="size-4 text-T-600" />
           {{ item.question }}
         </p>
-        <div class="flex items-start gap-2 ps-6">
+        <div v-if="item.answer" class="flex items-start gap-2 ps-6">
           <span class="flex h-[22px] shrink-0 items-center rounded-lg bg-R-10 px-2 text-[11px] font-bold text-R-300">
             پاسخ هماکام
           </span>
           <p class="text-[12.5px] leading-[19px] text-T-700">{{ item.answer }}</p>
         </div>
+        <p v-else class="ps-6 text-[11.5px] text-T-600">در انتظار پاسخ</p>
       </article>
     </div>
   </section>

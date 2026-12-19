@@ -122,6 +122,14 @@ const dialogShell
 
       <!-- Comments list -->
       <div class="flex flex-1 flex-col overflow-y-auto px-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        <div
+          v-if="!items.length"
+          class="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center"
+        >
+          <p class="text-[13px] font-bold text-T-900">هنوز دیدگاهی ثبت نشده است</p>
+          <p class="text-[11.5px] text-T-700">اولین دیدگاه این کالا را شما ثبت کنید.</p>
+        </div>
+
         <article
           v-for="comment in items"
           :key="comment.id"

@@ -146,6 +146,7 @@ function summaryStar(star: number) {
       </div>
 
       <button
+        v-if="hasComments"
         type="button"
         class="flex items-center gap-1 text-[12px] text-T-700 lg:hidden"
         @click="emit('open-comments-sheet')"

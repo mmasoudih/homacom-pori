@@ -96,7 +96,7 @@ const payable = computed(
       <div class="flex items-center justify-between gap-3 border-b border-T-300 py-3">
         <span class="flex items-center gap-1.5">
           <img src="/icons/product-detail/tag-simple-20.svg" alt="" class="size-5 shrink-0">
-          <UiTypography size="md" color="muted">قیمت کالا:</UiTypography>
+          <UiTypography size="md" color="muted">{{ product.priceLabel || 'قیمت کالا:' }}</UiTypography>
         </span>
         <span class="flex items-baseline gap-1.5">
           <UiTypography size="lg" weight="medium">{{ formatPriceFa(product.price) }}</UiTypography>
@@ -219,6 +219,15 @@ const payable = computed(
         class="text-center"
       >
         حداقل خرید این کالا {{ product.minOrderQuantity }} عدد است.
+      </UiTypography>
+      <UiTypography
+        v-if="product.maxOrderQuantity"
+        as="p"
+        size="sm"
+        color="subtle"
+        class="text-center"
+      >
+        حداکثر خرید این کالا {{ product.maxOrderQuantity }} عدد است.
       </UiTypography>
     </div>
 

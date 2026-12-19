@@ -63,6 +63,17 @@ function allItems(): ServiceCatalogItem[] {
   return props.categories.flatMap(c => c.items)
 }
 
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  physical: 'حضوری',
+  digital: 'دیجیتال',
+  online: 'آنلاین',
+}
+
+function serviceTypeLabel(item: ServiceCatalogItem) {
+  if (!item.serviceType) return ''
+  return SERVICE_TYPE_LABELS[item.serviceType.toLowerCase()] ?? item.serviceType
+}
+
 const selectedItems = computed(() =>
   allItems().filter(item => draft.value.has(item.id)),
 )
@@ -120,6 +131,14 @@ const dialogShell
 
       <!-- Body -->
       <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-6 pt-6 pb-6 max-lg:max-h-[54vh] max-lg:px-4 max-lg:pt-4">
+        <div
+          v-if="!categories.length"
+          class="flex flex-col items-center justify-center gap-2 rounded-xl border border-T-300 px-4 py-12 text-center"
+        >
+          <p class="text-[13px] font-bold text-T-900">خدمتی برای این کالا ثبت نشده است</p>
+          <p class="text-[11.5px] text-T-700">در حال حاضر امکان افزودن خدمت به این کالا وجود ندارد.</p>
+        </div>
+
         <div v-for="category in categories" :key="category.id" class="shrink-0 overflow-hidden rounded-lg border border-T-300">
           <!-- Category header -->
           <button
@@ -129,14 +148,27 @@ const dialogShell
             @click="toggleExpanded(category)"
           >
             <img
-              :src="SERVICE_ICON_SRC[category.icon]"
+              :src="category.iconUrl || SERVICE_ICON_SRC[category.icon]"
               alt=""
               class="size-6 shrink-0 object-contain"
             >
 
-            <UiTypography as="span" size="lg" weight="semibold" class="min-w-0 flex-1 truncate">
-              {{ category.title }}
-            </UiTypography>
+            <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+              <UiTypography as="span" size="lg" weight="semibold" class="w-full truncate">
+                {{ category.title }}
+              </UiTypography>
+              <UiTypography v-if="category.selectionMode === 'single'" as="span" size="xs" color="muted">
+                فقط یک مورد قابل انتخاب است
+              </UiTypography>
+              <UiTypography
+                v-else-if="category.maxSelections != null"
+                as="span"
+                size="xs"
+                color="muted"
+              >
+                حداکثر {{ category.maxSelections }} مورد قابل انتخاب است
+              </UiTypography>
+            </span>
 
             <span
               v-if="countInGroup(category)"
@@ -179,13 +211,40 @@ const dialogShell
                   class="size-[18px] shrink-0"
                 >
 
-                <UiTypography as="span" size="md" class="min-w-0 flex-1 truncate">
-                  {{ item.label }}
-                </UiTypography>
+                <span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                  <span class="flex w-full min-w-0 items-center gap-2">
+                    <UiTypography as="span" size="md" class="min-w-0 flex-1 truncate">
+                      {{ item.label }}
+                    </UiTypography>
+                    <UiTypography
+                      v-if="serviceTypeLabel(item)"
+                      as="span"
+                      size="xs"
+                      color="muted"
+                      class="shrink-0 rounded-md bg-T-200 px-1.5 py-0.5"
+                    >
+                      {{ serviceTypeLabel(item) }}
+                    </UiTypography>
+                  </span>
+                  <UiTypography
+                    v-if="item.description"
+                    as="span"
+                    size="xs"
+                    color="muted"
+                    class="line-clamp-2 text-start leading-4"
+                  >
+                    {{ item.description }}
+                  </UiTypography>
+                </span>
 
-                <span v-if="item.price" class="flex w-[79px] shrink-0 items-center gap-[5px]">
-                  <UiTypography size="md" weight="medium">{{ formatPriceFa(item.price) }}</UiTypography>
-                  <UiTypography size="xs" color="muted">تومان</UiTypography>
+                <span v-if="item.price" class="flex shrink-0 flex-col items-end gap-0.5">
+                  <span class="flex items-center gap-[5px]">
+                    <UiTypography size="md" weight="medium">{{ formatPriceFa(item.price) }}</UiTypography>
+                    <UiTypography size="xs" color="muted">تومان</UiTypography>
+                  </span>
+                  <span v-if="item.oldPrice" class="flex items-center gap-1">
+                    <UiTypography size="xs" color="muted" class="line-through">{{ formatPriceFa(item.oldPrice) }}</UiTypography>
+                  </span>
                 </span>
               </button>
             </div>

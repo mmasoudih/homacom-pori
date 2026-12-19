@@ -9,14 +9,23 @@ export interface ProductDetailColor {
   value: string
   /** Shade ramp (light → dark) rendered as the striped mobile swatch. */
   shades?: string[]
+  /** At least one stock of this colour is in stock. */
+  inStock?: boolean
 }
 
 export interface InsuranceOption {
   id: string
   name: string
   price: number
+  /** Backend `price_percentage` when the provider bills a share of the product price. */
+  percentage?: number
   oldPrice?: number
   discount?: number
+  /** Policy description exposed by `insurance_providers[].description`. */
+  description?: string
+  insuranceAmount?: number
+  maxProductPrice?: number
+  hasApi?: boolean
 }
 
 export type GalleryItemType = 'image' | 'video' | 'view360'
@@ -31,6 +40,8 @@ export interface GalleryItem {
 export interface WarrantyOption {
   id: string
   label: string
+  /** At least one stock with this warranty is in stock. */
+  inStock?: boolean
 }
 
 export interface StorageOption {
@@ -77,8 +88,12 @@ export interface ServiceCatalogItem {
   oldPrice?: number
   /** Backend `service_type` (`physical` / `digital`, …). */
   serviceType?: string
+  /** Backend `description` of the service item. */
+  description?: string
   /** Category icon used by the selected-services chips. */
   icon?: ServiceCategory['icon']
+  /** Backend `icon` URL for this item/group, when supplied. */
+  iconUrl?: string
   /** When set, a «جزئیات بیمه» link opens the insurance-info dialog. */
   detailLink?: string
 }
@@ -87,6 +102,8 @@ export interface ServiceCategory {
   id: string
   title: string
   icon: 'sim' | 'insurance' | 'invoice' | 'warranty' | 'charger' | 'accessory' | 'games' | 'apps'
+  /** Backend `icon` URL for this group, when supplied. */
+  iconUrl?: string
   /** Backend `selection_mode`: only one item can be picked in this group. */
   selectionMode?: 'single' | 'multiple'
   /** Backend `max_selections` cap for `multiple` groups. */
@@ -95,6 +112,13 @@ export interface ServiceCategory {
 }
 
 export type SellerType = 'cash' | 'installment' | 'credit'
+
+export interface SellerPaymentGroup {
+  id?: number | null
+  title: string
+  percentage?: number
+  price: number
+}
 
 export interface Seller {
   id: string
@@ -109,10 +133,22 @@ export interface Seller {
   oldPrice?: number
   discount?: number
   type: SellerType
+  /** Display label for the seller's payment type (e.g. «نقدی», «اقساطی و اعتباری»). */
+  typeLabel?: string
   /** Colour hex code of the stock. */
   colorValue?: string
   /** Warranty id of the stock. */
   warrantyId?: string
+  /** Per-stock availability (`inventory_count`). */
+  inStock?: boolean
+  inventoryCount?: number
+  /** Per-stock purchase limits. */
+  minOrderQuantity?: number
+  maxOrderQuantity?: number
+  /** Backend `price_label` when `price_label_checked === 'yes'`. */
+  priceLabel?: string | null
+  /** Backend `group_prices[]` — cash / credit / installment / bank prices. */
+  paymentGroups?: SellerPaymentGroup[]
 }
 
 export interface StickyLink {
@@ -124,14 +160,16 @@ export interface StickyLink {
 export interface ExpertReview {
   title: string
   intro: string[]
-  image: string
-  imageAlt: string
-  quickLookTitle: string
-  quickLook: string[]
-  strengthsTitle: string
-  strengths: string[]
-  weaknessesTitle: string
-  weaknesses: string[]
+  /** Rich HTML body from the product `content` field. */
+  html?: string
+  image?: string
+  imageAlt?: string
+  quickLookTitle?: string
+  quickLook?: string[]
+  strengthsTitle?: string
+  strengths?: string[]
+  weaknessesTitle?: string
+  weaknesses?: string[]
 }
 
 export interface ProductComment {
@@ -169,6 +207,27 @@ export interface ProductDetail {
   maxOrderQuantity?: number
   /** Authenticated favourite state from the API. */
   isFavorite?: boolean
+  /** Product code (`product_code`), falling back to `sku` when null. */
+  productCode?: string | null
+  sku?: string | null
+  /** `seo.{title,description,img_alt,img}` from the API. */
+  seo?: {
+    title?: string | null
+    description?: string | null
+    image?: string | null
+    imageAlt?: string | null
+  }
+  /** Comma-separated API `tags`, split into individual labels. */
+  tags?: string[]
+  /** `vip` flag from the API (live sends 0/1, docs say boolean). */
+  vip?: boolean
+  /** «تخفیف ویژه هماکام» state from `off.homa_off`. */
+  homaOff?: boolean
+  homaOffDatetime?: string | null
+  /** Default colour code when the product has stocks. */
+  defaultColor?: string
+  /** Stock `price_label` when active (`price_label_checked === 'yes'`). */
+  priceLabel?: string | null
   title: string
   englishTitle: string
   breadcrumb: string[]

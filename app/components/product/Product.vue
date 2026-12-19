@@ -85,6 +85,7 @@ const showCountdown = computed(() => {
 
 // --- Normalized product data ----------------------------------------------
 
+const unavailable = computed(() => !!props.product.unavailable)
 const price = computed(() => toNumber(props.product.price))
 const originalPrice = computed(() =>
   props.product.oldPrice != null ? toNumber(props.product.oldPrice) : undefined,
@@ -225,7 +226,18 @@ function toggleFavorite() {
 
     <!-- Inline: discount badge on the right, price on the left -->
     <div
-      v-if="inlineDiscount"
+      v-if="inlineDiscount && unavailable"
+      class="mt-auto flex flex-wrap items-start gap-2 pt-2"
+    >
+      <UiTypography
+        as="span"
+        size="md"
+        weight="bold"
+        class="flex shrink-0 items-center justify-center rounded-full py-0.5 px-2.5 leading-none text-T-600"
+      >ناموجود</UiTypography>
+    </div>
+    <div
+      v-else-if="inlineDiscount"
       class="mt-auto flex flex-wrap items-start gap-2 pt-2"
     >
       <UiTypography
@@ -247,6 +259,14 @@ function toggleFavorite() {
         :tone="tone"
       />
     </div>
+
+    <UiTypography
+      v-else-if="unavailable"
+      as="span"
+      size="md"
+      weight="bold"
+      class="mt-auto pt-2 text-T-600"
+    >ناموجود</UiTypography>
 
     <ProductPrice
       v-else
@@ -291,7 +311,16 @@ function toggleFavorite() {
         {{ product.title }}
       </UiTypography>
 
+      <UiTypography
+        v-if="unavailable"
+        as="span"
+        size="md"
+        weight="bold"
+        class="text-T-600 lg:mt-4"
+      >ناموجود</UiTypography>
+
       <ProductPrice
+        v-else
         :layout="inlineDiscount ? 'inline' : 'stacked'"
         price-class="text-T-900"
         :badge-size="badgeSize"
@@ -338,7 +367,16 @@ function toggleFavorite() {
       :container-class="cn('rounded-[20px]', imageClass)"
     />
 
+    <UiTypography
+      v-if="unavailable"
+      as="span"
+      size="md"
+      weight="bold"
+      class="text-T-600"
+    >ناموجود</UiTypography>
+
     <ProductPrice
+      v-else
       :price="price"
       :original-price="originalPrice"
       :discount="discount"

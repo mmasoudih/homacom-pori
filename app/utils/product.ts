@@ -25,6 +25,8 @@ export interface Product {
   discountExpiresAt?: string | Date
   /** `undefined` for guests — the list payload omits the key entirely. */
   isFavorite?: boolean
+  /** Card represents an out-of-stock item (e.g. `suggested[].cheapest_stock` has 0 inventory). */
+  unavailable?: boolean
 }
 
 export type ProductVariant = 'vertical' | 'horizontal' | 'minimal'

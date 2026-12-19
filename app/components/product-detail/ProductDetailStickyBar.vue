@@ -8,6 +8,7 @@ import {
 } from '@tabler/icons-vue'
 import type { ProductDetail } from '~/data/product'
 import { formatPrice, toPersianDigits } from '~/utils/format'
+import { getDiscountPercent } from '~/utils/product'
 import { cn } from '~/lib/utils'
 
 const props = withDefaults(
@@ -34,9 +35,15 @@ const isAvailable = computed(() => props.product.stockStatus === 'available')
 
 const added = computed(() => props.quantity > 0)
 const minQuantity = computed(() => props.product.minOrderQuantity ?? 1)
+const maxQuantity = computed(() => props.product.maxOrderQuantity ?? null)
+const canIncrement = computed(() =>
+  maxQuantity.value == null || props.quantity < maxQuantity.value,
+)
 
 const discountPercent = computed(() =>
-  props.product.oldPrice ? props.product.price - props.product.oldPrice : 0,
+  props.product.oldPrice
+    ? getDiscountPercent(props.product.price, props.product.oldPrice) ?? 0
+    : 0,
 )
 const total = computed(() => props.product.price + props.extraPrice)
 
@@ -45,6 +52,7 @@ function addToCart() {
 }
 
 function increment() {
+  if (!canIncrement.value) return
   emit('increment')
 }
 
@@ -101,6 +109,7 @@ function notifyMe() {
           <span class="text-[15px] font-extrabold text-T-900">{{ formatPrice(total) }}</span>
           <span class="text-[11px] text-T-700">تومان</span>
         </div>
+        <span v-if="product.priceLabel" class="text-[9.5px] text-T-600">{{ product.priceLabel }}</span>
       </div>
 
       <!-- Add button / quantity stepper -->
@@ -119,8 +128,9 @@ function notifyMe() {
       >
         <button
           type="button"
-          class="flex size-6 items-center justify-center text-T-900"
+          class="flex size-6 items-center justify-center text-T-900 disabled:cursor-not-allowed disabled:opacity-35"
           aria-label="افزودن تعداد"
+          :disabled="!canIncrement"
           @click="increment"
         >
           <IconPlus class="size-4.5" />

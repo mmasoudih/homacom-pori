@@ -99,6 +99,16 @@ function scrollToSection(id: string) {
             </button>
           </div>
         </div>
+
+        <div v-if="product.tags?.length" class="flex flex-wrap items-center gap-1.5">
+          <span
+            v-for="tag in product.tags"
+            :key="tag"
+            class="flex h-[26px] items-center rounded-full bg-T-200 px-3 text-[11.5px] font-medium text-T-700"
+          >
+            #{{ tag }}
+          </span>
+        </div>
       </div>
 
       <!-- Colors -->
@@ -112,11 +122,12 @@ function scrollToSection(id: string) {
             v-for="color in product.colors"
             :key="color.value"
             type="button"
-            class="flex h-[38px] items-center gap-2 rounded-lg border px-[18px] transition-colors"
+            class="flex h-[38px] items-center gap-2 rounded-lg border px-[18px] transition-colors disabled:cursor-not-allowed disabled:opacity-45"
             :class="selectedColor === color.value
               ? 'border-R-300'
               : 'border-T-400 hover:border-T-500'"
             :aria-pressed="selectedColor === color.value"
+            :disabled="color.inStock === false"
             @click="emit('update:selectedColor', color.value)"
           >
             <span dir="ltr" class="flex size-5 shrink-0 overflow-hidden rounded-full">
@@ -147,11 +158,12 @@ function scrollToSection(id: string) {
             v-for="option in product.warrantyOptions"
             :key="option.id"
             type="button"
-            class="flex h-[38px] min-w-[150px] flex-1 items-center gap-2 rounded-lg border px-3 text-start transition-colors"
+            class="flex h-[38px] min-w-[150px] flex-1 items-center gap-2 rounded-lg border px-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45"
             :class="selectedWarrantyId === option.id
               ? 'border-R-300'
               : 'border-T-400 hover:border-T-500'"
             :aria-pressed="selectedWarrantyId === option.id"
+            :disabled="option.inStock === false"
             @click="emit('update:selectedWarrantyId', option.id)"
           >
             <span
@@ -176,13 +188,13 @@ function scrollToSection(id: string) {
           <UiTypography as="p" size="xl" weight="semibold">بیمه‌ها:</UiTypography>
           <UiTypography as="p" size="lg" color="muted">({{ selectedInsuranceName || 'بدون بیمه' }})</UiTypography>
         </div>
-        <!-- contract-gap: insurance_providers (GET /products/{slug}) -->
-        <UiContractGap
+        <p
           v-if="!product.insuranceOptions.length"
-          field="insurance_providers"
-          note="product detail returned no policy rows"
-        />
-        <div class="flex flex-col gap-2.5">
+          class="text-[12.5px] text-T-700"
+        >
+          بیمه‌ای برای این کالا ارائه نشده است.
+        </p>
+        <div v-else class="flex flex-col gap-2.5">
           <button
             v-for="option in product.insuranceOptions"
             :key="option.id"
@@ -203,6 +215,15 @@ function scrollToSection(id: string) {
 
             <span class="flex min-w-0 flex-1 flex-col gap-2">
               <UiTypography as="span" size="lg" weight="medium" class="truncate">{{ option.name }}</UiTypography>
+              <UiTypography
+                v-if="option.description"
+                as="span"
+                size="xs"
+                color="subtle"
+                class="line-clamp-2 leading-4"
+              >
+                {{ option.description }}
+              </UiTypography>
               <span class="flex items-center gap-1.5">
                 <span class="flex items-baseline gap-1.5">
                   <UiTypography size="md" weight="medium">{{ formatPriceFa(option.price) }}</UiTypography>
@@ -229,6 +250,7 @@ function scrollToSection(id: string) {
         </div>
       </div>
 
+      <template v-if="product.serviceCatalog.length">
       <!-- Services & accessories -->
       <ProductDetailSelectedServices
         v-if="addedServices.length"
@@ -289,6 +311,8 @@ function scrollToSection(id: string) {
           </button>
         </div>
       </div>
+
+      </template>
 
       <!-- Feature spec cards -->
       <div id="product-features" class="flex scroll-mt-24 flex-col gap-[18px]">

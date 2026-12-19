@@ -85,6 +85,7 @@ const linkIcons = {
             <UiTypography size="2xl" weight="bold" class="leading-[22px]">{{ formatPriceFa(product.price) }}</UiTypography>
             <UiTypography size="md" weight="semibold" color="subtle">تومان</UiTypography>
           </span>
+          <span v-if="product.priceLabel" class="text-[10.5px] text-T-600">{{ product.priceLabel }}</span>
         </span>
       </div>
 

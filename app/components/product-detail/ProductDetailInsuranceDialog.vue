@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import type { ProductDetail } from '~/data/product'
+import type { InsuranceOption, ProductDetail } from '~/data/product'
+import { formatPriceFa } from '~/utils/format'
 
-defineProps<{
-  open: boolean
-  insurance: ProductDetail['insurance']
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    insurance: ProductDetail['insurance']
+    options?: InsuranceOption[]
+  }>(),
+  { options: () => [] },
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -27,7 +32,7 @@ const dialogShell
         <div class="flex min-w-0 flex-1 flex-col gap-[5px]">
           <UiDialogTitle as-child>
             <UiTypography as="h2" size="xl" weight="bold">
-              {{ insurance.title }}
+              {{ props.insurance.title || 'بیمه' }}
             </UiTypography>
           </UiDialogTitle>
         </div>
@@ -44,22 +49,55 @@ const dialogShell
 
       <!-- Body -->
       <div class="flex min-h-0 flex-1 flex-col gap-[14px] overflow-y-auto px-6 pt-[31px] pb-6 max-lg:max-h-[58vh] max-lg:px-4 max-lg:pt-5">
-        <UiTypography as="h3" size="xl" weight="medium" class="shrink-0 pl-8">
-          جزئیات {{ insurance.title }}
-        </UiTypography>
-
-        <div class="flex flex-col">
-          <UiTypography
-            v-for="(paragraph, i) in insurance.paragraphs"
-            :key="i"
-            as="p"
-            size="lg"
-            color="emphasis"
-            class="leading-[33.6px]"
-          >
-            {{ paragraph }}
+        <template v-if="props.options.length">
+          <UiTypography as="h3" size="xl" weight="medium" class="shrink-0 pl-8">
+            جزئیات بیمه‌های این کالا
           </UiTypography>
-        </div>
+
+          <div class="flex flex-col gap-3">
+            <article
+              v-for="option in props.options"
+              :key="option.id"
+              class="flex flex-col gap-2 rounded-2xl border border-T-300 p-4"
+            >
+              <h4 class="text-[13.5px] font-bold text-T-900">{{ option.name }}</h4>
+              <p v-if="option.description" class="text-[12.5px] leading-[24px] text-T-800">
+                {{ option.description }}
+              </p>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-T-700">
+                <span v-if="option.price > 0">
+                  حق بیمه: <span class="font-bold text-T-900">{{ formatPriceFa(option.price) }} تومان</span>
+                </span>
+                <span v-if="option.percentage">درصد از قیمت کالا: <span class="font-medium text-T-900">٪{{ option.percentage }}</span></span>
+                <span v-if="option.insuranceAmount">سقف پوشش: <span class="font-medium text-T-900">{{ formatPriceFa(option.insuranceAmount) }} تومان</span></span>
+                <span v-if="option.maxProductPrice">حداکثر قیمت کالا: <span class="font-medium text-T-900">{{ formatPriceFa(option.maxProductPrice) }} تومان</span></span>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <template v-else-if="props.insurance.paragraphs.length">
+          <UiTypography as="h3" size="xl" weight="medium" class="shrink-0 pl-8">
+            جزئیات {{ props.insurance.title }}
+          </UiTypography>
+
+          <div class="flex flex-col">
+            <UiTypography
+              v-for="(paragraph, i) in props.insurance.paragraphs"
+              :key="i"
+              as="p"
+              size="lg"
+              color="emphasis"
+              class="leading-[33.6px]"
+            >
+              {{ paragraph }}
+            </UiTypography>
+          </div>
+        </template>
+
+        <p v-else class="text-[12.5px] leading-[24px] text-T-700">
+          برای این کالا بیمه‌ای تعریف نشده است.
+        </p>
       </div>
     </UiDialogContent>
   </UiDialog>

@@ -21,6 +21,8 @@ export interface AddToCartOptions {
   /** Selected service ids (`ServiceCatalogItem.id`). */
   serviceIds?: string[]
   quantity?: number
+  /** Minimum quantity for the selected stock (`stock.min_in_cart`). */
+  minQuantity?: number
   /** Explicit backend stock id; resolved from the seller when omitted. */
   stockId?: number
   /** When set, the line carries that seller's offer instead of the product price. */
@@ -574,10 +576,11 @@ export function useCart() {
    * for mock products that have no backend stock id).
    */
   async function addProduct(options: AddToCartOptions): Promise<string> {
-    const quantity = Math.max(
-      options.product.minOrderQuantity ?? 1,
-      options.quantity ?? 1,
+    const minimum = Math.max(
+      1,
+      options.minQuantity ?? options.product.minOrderQuantity ?? 1,
     )
+    const quantity = Math.max(minimum, options.quantity ?? minimum)
     const stockId = options.stockId ?? options.seller?.stockId ?? options.product.stockId
 
     if (!stockId) {

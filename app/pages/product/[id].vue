@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import type { Seller } from '~/data/product'
+import { toast } from 'vue-sonner'
+import type { ProductDetail, Seller } from '~/data/product'
 import { DEMO_COMPARE_PRODUCT_ID } from '~/data/compare'
 import { cartLineId } from '~/composables/useCart'
 
@@ -12,18 +13,22 @@ const siteUrl = String(useRuntimeConfig().public.siteUrl).replace(/\/+$/, '')
 const { product, pending: loading, notFound } = useProductDetail(id)
 
 const seoTitle = computed(() =>
-  product.value ? `${product.value.title} | هماکام` : 'کالا یافت نشد | هماکام',
+  product.value?.seo?.title
+  || (product.value ? `${product.value.title} | هماکام` : 'کالا یافت نشد | هماکام'),
 )
 const seoDescription = computed(() =>
-  product.value
+  product.value?.seo?.description
+  || (product.value
     ? `خرید ${product.value.title} از فروشگاه اینترنتی هماکام با ضمانت اصالت کالا، ارسال سریع و امکان خرید اقساطی.`
-    : 'کالای مورد نظر در فروشگاه اینترنتی هماکام یافت نشد.',
+    : 'کالای مورد نظر در فروشگاه اینترنتی هماکام یافت نشد.'),
 )
 const seoImage = computed(() => {
-  const src = product.value?.images.find(item => item.type === 'image')?.src
+  const src = product.value?.seo?.image
+    || product.value?.images.find(item => item.type === 'image')?.src
   if (!src) return undefined
   return /^https?:\/\//.test(src) ? src : `${siteUrl}${src}`
 })
+const seoImageAlt = computed(() => product.value?.seo?.imageAlt || product.value?.title)
 useSeoMeta({
   title: seoTitle,
   description: seoDescription,
@@ -31,6 +36,7 @@ useSeoMeta({
   ogDescription: seoDescription,
   ogType: 'website',
   ogImage: seoImage,
+  ogImageAlt: seoImageAlt,
 })
 
 // --- Selection state --------------------------------------------------------
@@ -51,7 +57,12 @@ const effectiveWarrantyId = computed({
 })
 
 const effectiveColor = computed({
-  get: () => selectedColor.value || product.value?.colors[0]?.value || '',
+  get: () =>
+    selectedColor.value
+    || product.value?.defaultColor
+    || product.value?.colors.find(color => color.inStock !== false)?.value
+    || product.value?.colors[0]?.value
+    || '',
   set: (value: string) => { selectedColor.value = value },
 })
 
@@ -68,6 +79,49 @@ const selectedWarranty = computed(() =>
       ?? product.value.warrantyOptions[0]
     : undefined,
 )
+
+/** Stock that matches the selected colour + warranty (prefers in-stock). */
+const selectedStock = computed<Seller | undefined>(() => {
+  const current = product.value
+  if (!current) return undefined
+
+  const color = effectiveColor.value
+  const warrantyId = selectedWarranty.value?.id
+  const sameColor = current.sellers.filter(seller => !seller.colorValue || seller.colorValue === color)
+  const exact = warrantyId
+    ? sameColor.filter(seller => !seller.warrantyId || seller.warrantyId === warrantyId)
+    : sameColor
+
+  return exact.find(seller => seller.inStock !== false)
+    ?? exact[0]
+    ?? sameColor.find(seller => seller.inStock !== false)
+    ?? sameColor[0]
+    ?? current.sellers.find(seller => seller.stockId === current.stockId)
+    ?? current.sellers[0]
+})
+
+/** Product view-model reflecting the currently selected stock's price + limits. */
+const activeProduct = computed<ProductDetail | undefined>(() => {
+  const current = product.value
+  if (!current) return undefined
+  const stock = selectedStock.value
+  if (!stock || stock.stockId == null) return current
+
+  const outOfStock = stock.inStock === false
+
+  return {
+    ...current,
+    stockId: stock.stockId,
+    price: stock.price,
+    oldPrice: stock.oldPrice,
+    priceLabel: stock.priceLabel ?? current.priceLabel,
+    minOrderQuantity: stock.minOrderQuantity ?? current.minOrderQuantity,
+    maxOrderQuantity: stock.maxOrderQuantity ?? current.maxOrderQuantity,
+    stockStatus: outOfStock ? 'out_of_stock' : current.stockStatus,
+    availabilityText: outOfStock ? 'ناموجود' : current.availabilityText,
+    seller: { label: 'فروشنده', name: stock.name },
+  }
+})
 
 const addedServices = computed(() =>
   product.value
@@ -104,25 +158,11 @@ const currentLineId = computed(() =>
   product.value
     ? cartLineId({
         product: product.value,
-        color: selectedColor.value || product.value.colors[0]?.value,
+        color: effectiveColor.value || undefined,
         warrantyId: selectedWarranty.value?.id,
       })
     : '',
 )
-
-/** Stock that matches the selected colour + warranty (falls back to default). */
-const selectedStockId = computed(() => {
-  const current = product.value
-  if (!current) return undefined
-
-  const color = selectedColor.value || current.colors[0]?.value
-  const warrantyId = selectedWarranty.value?.id
-
-  return current.sellers.find(seller => seller.colorValue === color && seller.warrantyId === warrantyId)?.stockId
-    ?? current.sellers.find(seller => seller.colorValue === color)?.stockId
-    ?? current.sellers.find(seller => seller.warrantyId === warrantyId)?.stockId
-    ?? current.stockId
-})
 
 /** How many of the current selection are already in the cart. */
 const currentQuantity = computed(
@@ -130,14 +170,31 @@ const currentQuantity = computed(
 )
 
 async function addSelectionToCart(quantity?: number) {
-  if (!product.value) return
+  const current = product.value
+  if (!current) return
+
+  const stock = selectedStock.value
+  if (stock && stock.inStock === false) {
+    toast.error('این گزینه در حال حاضر ناموجود است.')
+    return
+  }
+
+  const minQuantity = stock?.minOrderQuantity ?? current.minOrderQuantity ?? 1
+  const maxQuantity = stock?.maxOrderQuantity ?? current.maxOrderQuantity
+  const qty = quantity ?? minQuantity
+  if (maxQuantity != null && qty > maxQuantity) {
+    toast.error(`حداکثر ${maxQuantity} عدد از این کالا قابل سفارش است.`)
+    return
+  }
+
   const lineId = await addProduct({
-    product: product.value,
+    product: current,
     color: effectiveColor.value,
     warrantyId: selectedWarranty.value?.id,
     serviceIds: addedServiceIds.value,
-    stockId: selectedStockId.value,
-    quantity: quantity ?? product.value.minOrderQuantity ?? 1,
+    stockId: stock?.stockId ?? current.stockId,
+    quantity: qty,
+    minQuantity,
   })
 
   // The add-to-cart body has no insurance field (2026-12 contract); the policy
@@ -148,13 +205,29 @@ async function addSelectionToCart(quantity?: number) {
 
 /** A seller offer becomes its own cart line (its price + credit terms). */
 async function addSellerToCart(seller: Seller) {
-  if (!product.value) return
+  const current = product.value
+  if (!current) return
+  if (seller.inStock === false) {
+    toast.error('این گزینه در حال حاضر ناموجود است.')
+    return
+  }
+
+  const minQuantity = seller.minOrderQuantity ?? 1
+  const maxQuantity = seller.maxOrderQuantity
+  if (maxQuantity != null && minQuantity > maxQuantity) {
+    toast.error(`حداکثر ${maxQuantity} عدد از این کالا قابل سفارش است.`)
+    return
+  }
+
   const lineId = await addProduct({
-    product: product.value,
-    color: effectiveColor.value,
-    warrantyId: selectedWarranty.value?.id,
+    product: current,
+    color: seller.colorValue ?? effectiveColor.value,
+    warrantyId: seller.warrantyId ?? selectedWarranty.value?.id,
     serviceIds: addedServiceIds.value,
     seller,
+    stockId: seller.stockId,
+    quantity: minQuantity,
+    minQuantity,
   })
 
   if (lineId && effectiveInsuranceId.value)
@@ -266,6 +339,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
             v-model:selected-insurance-id="effectiveInsuranceId"
             v-model:active-tab="activeTab"
             :product="product"
+            :selected-stock="selectedStock"
             :added-services="addedServices"
             class="w-full"
             @open-services="dialogs.services = true"
@@ -303,7 +377,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
             />
 
             <ProductDetailPurchaseBox
-              :product="product"
+              :product="activeProduct ?? product"
               :selected-warranty="selectedWarranty!"
               :selected-color="effectiveColor"
               :selected-insurance-id="effectiveInsuranceId"
@@ -317,7 +391,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
 
             <!-- Sellers span the gallery + info columns (not the whole page) -->
             <ProductDetailSellersSection
-              v-if="product.stockStatus === 'available'"
+              v-if="product.sellers.length"
               class="lg:col-span-2"
               :sellers="product.sellers"
               @add-to-cart="addSellerToCart"
@@ -350,6 +424,11 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
                 @show-more="openDetailSheet('specs')"
               />
 
+              <ProductDetailQuestionsSection
+                v-if="product.questions.length"
+                :questions="product.questions"
+              />
+
               <ProductDetailCommentsSection
                 id="product-comments"
                 :product="product"
@@ -361,7 +440,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
             <!-- Desktop sticky card -->
             <div class="sticky top-6 hidden lg:block">
               <ProductDetailStickyCard
-                :product="product"
+                :product="activeProduct ?? product"
                 :links="product.stickyLinks"
                 :selected-color="effectiveColor"
                 :selected-warranty="selectedWarranty"
@@ -373,6 +452,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
 
           <!-- ===================== Related products ====================== -->
           <ProductDetailRelatedSection
+            v-if="product.related.length"
             :title="product.relatedTitle"
             :products="product.related"
             class="mt-6 w-full max-w-[1350px] px-4 lg:mt-14 lg:px-0"
@@ -395,7 +475,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
     <!-- Mobile sticky bottom bar -->
     <ProductDetailStickyBar
       v-if="product"
-      :product="product"
+      :product="activeProduct ?? product"
       :extra-price="extraPrice"
       :quantity="currentQuantity"
       @notify-me="dialogs.notify = true"
@@ -426,6 +506,7 @@ function navigateToSection(target: 'review' | 'specs' | 'comments') {
       v-if="product"
       v-model:open="dialogs.insurance"
       :insurance="product.insurance"
+      :options="product.insuranceOptions"
     />
 
     <ProductDetailNotifyDialog v-model:open="dialogs.notify" :slug="id" />
