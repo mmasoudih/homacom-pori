@@ -66,7 +66,7 @@ function select(address: CheckoutAddress) {
               کد پستی: {{ address.postalCode }}
             </UiTypography>
             <UiTypography as="span" size="md" color="muted">
-              {{ address.recipient }} — {{ address.phone }}
+              {{ [address.recipient, address.phone].filter(Boolean).join(' — ') }}
             </UiTypography>
           </span>
         </button>

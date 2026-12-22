@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import type { CheckoutAddress } from '~/data/checkout'
-import { checkoutCurrentUser } from '~/data/checkout'
+import { sanitizeMobileInput } from '~/utils/auth'
+import { normalizeMobileDigits, profileDisplayName } from '~/utils/user'
 
 const props = defineProps<{
   open: boolean
@@ -45,6 +46,8 @@ const locating = ref(false)
 const mapRef = ref<{ flyTo: (lat: number, lng: number) => void } | null>(null)
 const searchQuery = ref('')
 const searching = ref(false)
+
+const { profile } = useUserProfile()
 
 const dialogShell
   = 'max-lg:top-auto! max-lg:bottom-0! max-lg:start-0! max-lg:translate-x-0! max-lg:translate-y-0! max-lg:w-full! max-lg:max-w-full! max-lg:rounded-b-none! max-lg:rounded-t-[24px]! max-lg:pb-[env(safe-area-inset-bottom)] max-lg:data-[state=open]:slide-in-from-bottom-full! max-lg:data-[state=closed]:slide-out-to-bottom-full! max-lg:data-[state=open]:zoom-in-100! max-lg:data-[state=closed]:zoom-out-100! max-lg:data-[state=open]:fade-in-100! max-lg:data-[state=closed]:fade-out-100! max-lg:duration-300!'
@@ -209,6 +212,12 @@ function next() {
 
 function submit() {
   const isOther = form.value.recipient === 'other'
+  const selfPhone = sanitizeMobileInput(profile.value.mobile)
+  // The backend rejects `nickname` shorter than 3 characters; fall back to the
+  // account username/mobile when the profile has no real name yet.
+  const selfName = profileDisplayName(profile.value)
+    || profile.value.username
+    || selfPhone
   const address: CheckoutAddress = {
     id: '',
     city: [form.value.province, form.value.city].filter(Boolean).join('، ') || 'آدرس جدید',
@@ -218,8 +227,8 @@ function submit() {
       form.value.unit ? `واحد ${form.value.unit}` : '',
     ].filter(Boolean).join('، '),
     postalCode: form.value.postalCode.trim(),
-    recipient: isOther ? form.value.recipientName.trim() : checkoutCurrentUser.name,
-    phone: isOther ? form.value.recipientPhone.trim() : checkoutCurrentUser.phone,
+    recipient: isOther ? form.value.recipientName.trim() : selfName,
+    phone: isOther ? normalizeMobileDigits(form.value.recipientPhone) : selfPhone,
     province: form.value.province.trim(),
     cityName: form.value.city.trim(),
     street: form.value.street.trim(),

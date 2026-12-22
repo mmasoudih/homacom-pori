@@ -9,6 +9,7 @@ import type {
 import {
   creditProviders,
   getDeliveryDays,
+  legacyCheckoutRecipient,
   onlineTransactionLimit,
   walletBalance as fallbackWalletBalance,
 } from '~/data/checkout'
@@ -16,6 +17,7 @@ import { apiErrorMessage } from '~/composables/useApi'
 import { useUserAddresses } from '~/composables/useAddresses'
 import { useShopOptions } from '~/composables/useShopOptions'
 import { useUserProfile } from '~/composables/useUserProfile'
+import { normalizeMobileDigits, profileDisplayName } from '~/utils/user'
 
 export type CheckoutStep = 'shipping' | 'payment'
 export type PaymentMethod = 'online' | 'wallet' | 'installment' | 'bank_transfer'
@@ -51,7 +53,34 @@ export function useCheckout() {
     bankTransferOption,
     bankAccounts,
   } = useShopOptions()
-  const { profile } = useUserProfile()
+  const { profile, load: loadProfile } = useUserProfile()
+  const authUser = useCookie<{ mobile?: string, nickname?: string | null } | null>('auth_user')
+
+  /** Real name/mobile of the signed-in user, used when the address is for «خودم». */
+  const currentUserName = computed(() =>
+    profileDisplayName(profile.value) || (authUser.value?.nickname ?? '').trim(),
+  )
+  const currentUserMobile = computed(() =>
+    normalizeMobileDigits(profile.value.mobile) || normalizeMobileDigits(authUser.value?.mobile),
+  )
+
+  /**
+   * A recipient is the signed-in user when their mobile matches the profile,
+   * or when the address still carries the legacy mock recipient written by
+   * older builds of the «تحویل به خودم» wizard.
+   */
+  function resolveRecipient(address: CheckoutAddress): CheckoutAddress {
+    const phone = normalizeMobileDigits(address.phone)
+    const legacySelf = address.recipient.trim() === legacyCheckoutRecipient.name
+      && phone === normalizeMobileDigits(legacyCheckoutRecipient.phone)
+    const self = legacySelf || (!!currentUserMobile.value && phone === currentUserMobile.value)
+    if (!self) return address
+    return {
+      ...address,
+      recipient: currentUserName.value,
+      phone: currentUserMobile.value || address.phone,
+    }
+  }
 
   const step = ref<CheckoutStep>('shipping')
 
@@ -72,8 +101,8 @@ export function useCheckout() {
 
   async function loadCheckoutAddresses() {
     try {
-      await loadSavedAddresses()
-      addresses.value = savedAddresses.value.map(address => ({
+      await Promise.all([loadSavedAddresses(), loadProfile()])
+      addresses.value = savedAddresses.value.map(address => resolveRecipient({
         id: address.id,
         city: address.title,
         address: address.address,
@@ -113,7 +142,10 @@ export function useCheckout() {
    * address look selected while leaving the cart without one.
    */
   function addAddress(values: Omit<CheckoutAddress, 'id'>, id?: string) {
-    const created: CheckoutAddress = { ...values, id: id ?? `addr-${Date.now().toString(36)}` }
+    const created = resolveRecipient({
+      ...values,
+      id: id ?? `addr-${Date.now().toString(36)}`,
+    })
     addresses.value = [...addresses.value, created]
     addressId.value = created.id
     return created

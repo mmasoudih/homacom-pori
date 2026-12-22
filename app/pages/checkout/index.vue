@@ -418,7 +418,7 @@ async function applyDiscount() {
                   </div>
 
                   <UiTypography as="span" size="md" color="muted" class="hidden lg:block">
-                    {{ address.recipient }} — {{ address.phone }}
+                    {{ [address.recipient, address.phone].filter(Boolean).join(' — ') }}
                   </UiTypography>
                 </div>
 

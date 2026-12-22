@@ -91,8 +91,12 @@ export interface CreditProvider {
   balance: number
 }
 
-/** Mock signed-in user (used when the order is delivered to «خودم»). */
-export const checkoutCurrentUser = {
+/**
+ * Legacy placeholder recipient written by older builds of the add-address
+ * wizard when «تحویل به خودم» was selected. Kept only so saved addresses that
+ * still carry it can be recognised and shown with the real signed-in user.
+ */
+export const legacyCheckoutRecipient = {
   name: 'سارا محمدی',
   phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷',
 }
