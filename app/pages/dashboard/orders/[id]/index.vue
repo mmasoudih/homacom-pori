@@ -108,11 +108,8 @@ const mobileAmountItems = computed<{ label: string; value: string }[]>(() => {
     { label: 'تخفیف', value: `${formatPriceFa(order.value.shipping.discount)} تومان` },
   ]
 
-  if (order.value.tax)
-    rows.push({ label: 'مالیات', value: `${formatPriceFa(order.value.tax)} تومان` })
-
-  if (order.value.shipping.deliveryDate)
-    rows.push({ label: 'تاریخ تحویل', value: order.value.shipping.deliveryDate })
+  rows.push({ label: 'مالیات', value: `${formatPriceFa(order.value.tax ?? 0)} تومان` })
+  rows.push({ label: 'تاریخ تحویل', value: order.value.shipping.deliveryDate })
 
   rows.push({
     label: 'هزینه ارسال',

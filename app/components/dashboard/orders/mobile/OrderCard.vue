@@ -60,7 +60,7 @@ const detailHref = computed(() => `/dashboard/orders/${props.order.id}`)
         <span class="text-T-600">مبلغ:</span>
         <span class="font-semibold text-T-900">{{ formatPriceFa(order.amount) }} تومان</span>
       </div>
-      <div v-if="showDelivered && order.deliveredAt" class="flex items-center gap-0.5">
+      <div v-if="showDelivered" class="flex items-center gap-0.5">
         <span class="text-T-600">تحویل:</span>
         <span class="font-semibold text-T-900">{{ order.deliveredAt }}</span>
       </div>

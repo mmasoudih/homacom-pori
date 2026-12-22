@@ -83,7 +83,6 @@ const toneText: Record<StatusTone, string> = {
     <div v-if="!meta.hideProgress" class="mt-4 border-t border-T-300 pt-4">
       <div class="flex items-center justify-between gap-6">
         <UiTypography
-          v-if="order.deliveredAt"
           as="span"
           size="md"
           weight="medium"

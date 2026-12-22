@@ -44,12 +44,12 @@ const count = computed(() => toPersianDigits(props.items.length))
             </UiTypography>
 
             <div class="flex flex-col gap-2">
-              <span v-if="item.color" class="flex items-center gap-1.5">
+              <span class="flex items-center gap-1.5">
                 <img src="/icons/color-swatch.svg" alt="" class="size-5 shrink-0" aria-hidden="true">
                 <UiTypography as="span" size="md" weight="regular" color="muted">رنگ:</UiTypography>
                 <UiTypography as="span" size="md" weight="regular">{{ item.color }}</UiTypography>
               </span>
-              <span v-if="item.warranty" class="flex items-center gap-1.5">
+              <span class="flex items-center gap-1.5">
                 <img src="/icons/warranty.svg" alt="" class="size-5 shrink-0" aria-hidden="true">
                 <UiTypography as="span" size="md" weight="regular" color="muted">گارانتی:</UiTypography>
                 <UiTypography as="span" size="md" weight="regular">{{ item.warranty }}</UiTypography>

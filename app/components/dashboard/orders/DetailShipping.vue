@@ -53,13 +53,11 @@ const items = computed(() => {
     },
   ];
 
-  if (props.order.tax)
-    rows.push({ label: "مالیات", value: `${formatPriceFa(props.order.tax)} تومان` });
+  rows.push({ label: "مالیات", value: `${formatPriceFa(props.order.tax ?? 0)} تومان` });
 
   rows.push({ label: "نحوه ارسال", value: props.order.shipping.method });
 
-  if (props.order.shipping.deliveryDate)
-    rows.push({ label: "تاریخ تحویل", value: props.order.shipping.deliveryDate });
+  rows.push({ label: "تاریخ تحویل", value: props.order.shipping.deliveryDate });
 
   rows.push({ label: "هزینه ارسال", value: shippingCostLabel.value });
 
