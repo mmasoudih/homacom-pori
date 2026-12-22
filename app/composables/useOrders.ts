@@ -275,6 +275,7 @@ function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
     productCode: product?.product_code ?? product?.sku ?? product?.slug ?? (product?.id != null ? String(product.id) : ''),
     quantity: num(item.count),
     price: num(item.customer_price),
+    productId: product?.id != null ? Number(product.id) : undefined,
     priceType: item.price_type === 'floating' ? 'floating' : item.price_type === 'normal' ? 'normal' : undefined,
     insurance: item.insurance
       ? { title: text(item.insurance.title), price: num(item.insurance.price) }

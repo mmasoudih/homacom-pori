@@ -41,6 +41,8 @@ export interface OrderItem {
   productCode: string
   quantity: number
   price: number
+  /** Backend product id (`items[].product.id`) used for product comments. */
+  productId?: number
   /** `UserOrderItemResource.price_type`: `floating` when sold with a live discount. */
   priceType?: 'normal' | 'floating'
   /** Optional per-line insurance (`UserOrderItemResource.insurance`). */

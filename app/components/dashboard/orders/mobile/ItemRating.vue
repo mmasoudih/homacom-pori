@@ -16,15 +16,16 @@ const props = defineProps<{
   item: OrderItem
 }>()
 
-const moods: { key: NonNullable<OrderItem['rating']>; icon: Component; label: string }[] = [
-  { key: 'angry', icon: IconMoodAngry, label: 'خیلی بد' },
-  { key: 'sad', icon: IconMoodSad, label: 'بد' },
-  { key: 'neutral', icon: IconMoodNeutral, label: 'معمولی' },
-  { key: 'happy', icon: IconMoodHappy, label: 'خوب' },
-  { key: 'love', icon: IconMoodHeart, label: 'عالی' },
+const moods: { key: NonNullable<OrderItem['rating']>; icon: Component; label: string; score: number }[] = [
+  { key: 'angry', icon: IconMoodAngry, label: 'خیلی بد', score: 1 },
+  { key: 'sad', icon: IconMoodSad, label: 'بد', score: 2 },
+  { key: 'neutral', icon: IconMoodNeutral, label: 'معمولی', score: 3 },
+  { key: 'happy', icon: IconMoodHappy, label: 'خوب', score: 4 },
+  { key: 'love', icon: IconMoodHeart, label: 'عالی', score: 5 },
 ]
 
 const rating = ref(props.item.rating ?? null)
+const commentOpen = ref(false)
 
 watch(
   () => props.item.rating,
@@ -33,8 +34,19 @@ watch(
 
 const selectedMood = computed(() => moods.find(mood => mood.key === rating.value))
 
+const commentProduct = computed(() => ({
+  title: props.item.title,
+  images: [{ src: props.item.image }],
+}))
+
+const initialCommentRating = computed(() => selectedMood.value?.score ?? 0)
+
 function comment() {
-  toast.info('فرم ثبت دیدگاه به‌زودی در دسترس قرار می‌گیرد.')
+  if (!props.item.productId) {
+    toast.error('ثبت دیدگاه برای این کالا در دسترس نیست.')
+    return
+  }
+  commentOpen.value = true
 }
 </script>
 
@@ -72,5 +84,12 @@ function comment() {
       {{ item.commented ? 'مشاهده دیدگاه' : 'افزودن دیدگاه' }}
       <IconMessagePlus class="size-4" />
     </button>
+
+    <ProductDetailCommentDialog
+      v-model:open="commentOpen"
+      :product="commentProduct"
+      :product-id="item.productId ?? null"
+      :initial-rating="initialCommentRating"
+    />
   </div>
 </template>

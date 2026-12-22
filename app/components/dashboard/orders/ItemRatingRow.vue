@@ -18,22 +18,32 @@ interface Mood {
   key: NonNullable<OrderItem['rating']>
   icon: Component
   label: string
+  /** Comment API `score` (1–5). */
+  score: number
   /** Custom art (normal / active); falls back to the tabler `icon` when absent. */
   normal?: string
   active?: string
 }
 
 const moods: Mood[] = [
-  { key: 'angry', icon: IconMoodAngry, label: 'خیلی بد', normal: '/icons/mood-angry.svg', active: '/icons/mood-angry-active.svg' },
-  { key: 'sad', icon: IconMoodSad, label: 'بد', normal: '/icons/mood-sad.svg', active: '/icons/mood-sad-active.svg' },
-  { key: 'neutral', icon: IconMoodNeutral, label: 'معمولی', normal: '/icons/mood-neutral.svg', active: '/icons/mood-neutral-active.svg' },
-  { key: 'happy', icon: IconMoodHappy, label: 'خوب', normal: '/icons/mood-happy.svg', active: '/icons/mood-happy-active.svg' },
-  { key: 'love', icon: IconMoodHeart, label: 'عالی', normal: '/icons/mood-love.svg', active: '/icons/mood-love-active.svg' },
+  { key: 'angry', icon: IconMoodAngry, label: 'خیلی بد', score: 1, normal: '/icons/mood-angry.svg', active: '/icons/mood-angry-active.svg' },
+  { key: 'sad', icon: IconMoodSad, label: 'بد', score: 2, normal: '/icons/mood-sad.svg', active: '/icons/mood-sad-active.svg' },
+  { key: 'neutral', icon: IconMoodNeutral, label: 'معمولی', score: 3, normal: '/icons/mood-neutral.svg', active: '/icons/mood-neutral-active.svg' },
+  { key: 'happy', icon: IconMoodHappy, label: 'خوب', score: 4, normal: '/icons/mood-happy.svg', active: '/icons/mood-happy-active.svg' },
+  { key: 'love', icon: IconMoodHeart, label: 'عالی', score: 5, normal: '/icons/mood-love.svg', active: '/icons/mood-love-active.svg' },
 ]
 
 const rating = ref(props.item.rating ?? null)
+const commentOpen = ref(false)
 
 const selectedMood = computed(() => moods.find(mood => mood.key === rating.value))
+
+const commentProduct = computed(() => ({
+  title: props.item.title,
+  images: [{ src: props.item.image }],
+}))
+
+const initialCommentRating = computed(() => selectedMood.value?.score ?? 0)
 
 watch(
   () => props.item.rating,
@@ -41,7 +51,11 @@ watch(
 )
 
 function comment() {
-  toast.info('فرم ثبت دیدگاه به‌زودی در دسترس قرار می‌گیرد.')
+  if (!props.item.productId) {
+    toast.error('ثبت دیدگاه برای این کالا در دسترس نیست.')
+    return
+  }
+  commentOpen.value = true
 }
 </script>
 
@@ -109,5 +123,12 @@ function comment() {
         </UiTypography>
       </button>
     </div>
+
+    <ProductDetailCommentDialog
+      v-model:open="commentOpen"
+      :product="commentProduct"
+      :product-id="item.productId ?? null"
+      :initial-rating="initialCommentRating"
+    />
   </div>
 </template>
