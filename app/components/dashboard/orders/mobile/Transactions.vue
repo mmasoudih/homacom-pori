@@ -25,7 +25,7 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <section class="rounded-2xl border border-T-300 bg-T-50 p-4">
+  <section v-if="transactions.length > 0" class="rounded-2xl border border-T-300 bg-T-50 p-4">
     <button
       type="button"
       class="flex w-full items-center gap-3"

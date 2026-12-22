@@ -73,7 +73,7 @@ const items = computed(() => {
 
     <div class="mt-6">
       <DashboardOrdersInfoGrid :items="items">
-        <div class="flex flex-col items-start gap-2 text-right lg:col-span-4">
+        <div class="flex flex-col items-start gap-2 text-right lg:col-span-4 lg:col-start-9">
           <DashboardOrdersStatusChip
             :label="meta.label"
             :tone="meta.tone"

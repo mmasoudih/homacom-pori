@@ -30,7 +30,7 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <section class="rounded-[20px] border border-T-400 bg-T-100 px-[12px] py-[10px]">
+  <section v-if="transactions.length > 0" class="rounded-[20px] border border-T-400 bg-T-100 px-[12px] py-[10px]">
     <button
       type="button"
       class="flex w-full items-center gap-3"
