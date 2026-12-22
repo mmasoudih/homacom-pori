@@ -166,6 +166,9 @@ export function useCheckout() {
     return method.price
   })
 
+  /** A selected method costs nothing (threshold met or the method itself is free). */
+  const shippingIsFree = computed(() => !!shipping.value && shippingCost.value === 0)
+
   /** Dates that actually have a slot (weekday-matched server slots). */
   const deliveryDays = computed<DeliveryDay[]>(() => getDeliveryDays(deliveryPeriods.value))
 
@@ -241,7 +244,7 @@ export function useCheckout() {
     { key: 'discount', label: 'تخفیف', value: discountTotal.value + promoDiscount.value, icon: 'discount' },
     { key: 'insurance', label: 'مبلغ بیمه‌ها', value: insuranceTotal.value, icon: 'insurance' },
     { key: 'services', label: 'خدمات', value: servicesTotal.value, icon: 'services' },
-    { key: 'shipping', label: 'هزینه ارسال', value: shippingCost.value, icon: 'shipping' },
+    { key: 'shipping', label: 'هزینه ارسال', value: shippingCost.value, icon: 'shipping', free: shippingIsFree.value },
   ])
 
   const payable = computed(() => Math.max(0, payableTotal.value + shippingCost.value))
@@ -349,6 +352,7 @@ export function useCheckout() {
     shippingMethodId,
     shipping,
     shippingCost,
+    shippingIsFree,
     requiresPeriod,
     deliveryDays,
     deliveryDay,

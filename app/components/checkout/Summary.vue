@@ -3,7 +3,7 @@ import { formatPriceFa } from '~/utils/format'
 
 withDefaults(
   defineProps<{
-    rows: Array<{ key: string, label: string, value: number }>
+    rows: Array<{ key: string, label: string, value: number, free?: boolean }>
     total: number
     ctaLabel: string
     /** Shown instead of the CTA while the step isn't ready (amber, Figma). */
@@ -56,7 +56,12 @@ const rowIcons: Record<string, string> = {
 
           <UiTypography as="span" size="md" color="muted">{{ row.label }}:</UiTypography>
 
-          <span class="ms-auto flex items-baseline gap-1.5">
+          <span v-if="row.free" class="ms-auto">
+            <UiTypography as="span" size="lg" weight="medium" leading="none">
+              رایگان
+            </UiTypography>
+          </span>
+          <span v-else class="ms-auto flex items-baseline gap-1.5">
             <UiTypography as="span" size="lg" weight="medium" leading="none">
               {{ formatPriceFa(row.value) }}
             </UiTypography>
