@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import type { PaymentMethod } from '~/composables/useCheckout'
+import { creditProviders } from '~/data/checkout'
 import { apiErrorMessage } from '~/composables/useApi'
 import { formatPriceFa } from '~/utils/format'
 import { redirectToGateway } from '~/utils/payment'
@@ -24,7 +25,12 @@ await loadProfile()
 const paymentMethod = ref<PaymentMethod>('online')
 const gatewayId = ref('')
 const installmentId = ref('')
+const creditProviderId = ref('')
 const paying = ref(false)
+
+function toggleCreditProvider(id: string) {
+  creditProviderId.value = creditProviderId.value === id ? '' : id
+}
 
 // Keep the active gateway / installment provider valid once the public list
 // arrives, exactly like the cart checkout payment step.
@@ -170,6 +176,19 @@ useHead({
                 :bank-accounts="bankAccounts"
                 :wallet-balance="walletBalance"
                 :wallet-insufficient="walletInsufficient"
+              />
+            </section>
+
+            <!-- Credit wallets -->
+            <section class="flex flex-col gap-[17px] lg:gap-6 lg:rounded-[12px] lg:border lg:border-T-400 lg:p-5">
+              <UiTypography as="h2" size="lg" weight="bold" class="lg:text-[18px]">
+                استفاده از اعتبار
+              </UiTypography>
+
+              <CheckoutCreditWallets
+                :providers="creditProviders"
+                :selected-id="creditProviderId"
+                @toggle="toggleCreditProvider"
               />
             </section>
           </div>
