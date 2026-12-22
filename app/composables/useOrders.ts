@@ -268,7 +268,7 @@ function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
   return {
     id: String(item.id),
     title: item.product_title ?? product?.title ?? '',
-    image: resolveMediaUrl(product?.img, apiBase) || FALLBACK_IMAGE,
+    image: resolveMediaUrl(product?.img, apiBase) || '',
     color: titleOf(color),
     colorHex: color?.code ?? stock?.hex_code ?? '#d4d4d8',
     warranty: titleOf(stock?.warranty),
@@ -793,6 +793,55 @@ export function useReferDetail(id: Ref<string>) {
 }
 
 /**
+ * `GET /order/{id}` serialises the header but omits the `stock`/`product`
+ * relations on its rows, while `GET /order` (the list) embeds them. Merge the
+ * list rows into the detail response so the item image, colour and product
+ * code still come from the API instead of a static placeholder.
+ */
+async function withListItemRelations(api: ReturnType<typeof useApi>, order: ApiOrder): Promise<ApiOrder> {
+  const items = order.items ?? []
+  if (!items.length) return order
+  if (items.every(item => item.stock && item.product)) return order
+
+  const perPage = 100
+  try {
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      const res = await api.get<ApiOrder[] | ApiList<ApiOrder>>('/order', {
+        query: { status: 'all', type: 'all', per_page: perPage, page },
+      })
+      const { items: rows, pagination } = listPayload<ApiOrder>(res.data)
+      const listed = rows.find(row => String(row.id) === String(order.id))
+      if (listed?.items?.length) {
+        const byId = new Map(listed.items.map(item => [String(item.id), item]))
+        return {
+          ...order,
+          items: items.map((item) => {
+            const full = byId.get(String(item.id))
+            if (!full) return item
+            return {
+              ...item,
+              stock: item.stock ?? full.stock,
+              product: item.product ?? full.product,
+            }
+          }),
+        }
+      }
+
+      const hasNext = pagination
+        ? pagination.has_more_pages && rows.length > 0
+        : rows.length >= perPage
+      if (!hasNext) break
+    }
+  }
+  catch {
+    // A failed enrichment leaves the detail payload untouched; the page still
+    // renders the fields the detail endpoint returned.
+  }
+
+  return order
+}
+
+/**
  * One order by its numeric id — the full `UserOrderResponse`, no mock fallback.
  *
  * Used by the order detail page and by `/payment-result`, where the gateway
@@ -807,7 +856,9 @@ export async function fetchOrderById(orderId: string): Promise<Order | undefined
   const apiBase = String(config.public.apiBase || '')
 
   const res = await api.get<ApiOrder>(`/order/${encodeURIComponent(id)}`)
-  return res.data ? mapOrder(res.data, apiBase) : undefined
+  if (!res.data) return undefined
+  const full = await withListItemRelations(api, res.data)
+  return mapOrder(full, apiBase)
 }
 
 /** Reactive wrapper over {@link fetchOrderById}. */
