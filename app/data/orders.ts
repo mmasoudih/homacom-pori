@@ -92,6 +92,10 @@ export interface Order {
   paymentMethod?: string
   payablePrice?: number
   paidPrice?: number
+  /** Order-level discount (sum of the header discount fields). */
+  discount?: number
+  /** VAT (`total_tax_price`). */
+  tax?: number
   /** Shipping-only tracking data. */
   deliveryCode?: string
   postalTracking?: string
@@ -196,16 +200,14 @@ export interface OrderTab {
   key: 'all' | 'current' | 'delivered' | 'cancelled' | 'returned'
   label: string
   count: number
-  /** Mobile-only count (screenshots show a different number than desktop). */
-  mobileCount?: number
 }
 
 export const orderTabs: OrderTab[] = [
-  { key: 'all', label: 'همه', count: 116, mobileCount: 116 },
-  { key: 'current', label: 'جاری', count: 4, mobileCount: 4 },
-  { key: 'delivered', label: 'تحویل داده شده', count: 90, mobileCount: 90 },
-  { key: 'cancelled', label: 'لغو شده', count: 2, mobileCount: 20 },
-  { key: 'returned', label: 'مرجوع شده', count: 2, mobileCount: 20 },
+  { key: 'all', label: 'همه', count: 0 },
+  { key: 'current', label: 'جاری', count: 0 },
+  { key: 'delivered', label: 'تحویل داده شده', count: 0 },
+  { key: 'cancelled', label: 'لغو شده', count: 0 },
+  { key: 'returned', label: 'مرجوع شده', count: 0 },
 ]
 
 /* ------------------------------------------------------------------ *

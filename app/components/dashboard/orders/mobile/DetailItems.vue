@@ -33,7 +33,7 @@ const count = computed(() => toPersianDigits(props.items.length))
       </div>
 
       <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[11.5px] text-T-600">
-        <div class="flex items-center justify-between gap-2">
+        <div v-if="item.color" class="flex items-center justify-between gap-2">
           <span class="shrink-0">رنگ:</span>
           <span class="flex items-center gap-1.5">
             <b class="font-semibold text-T-800">{{ item.color }}</b>
@@ -41,7 +41,7 @@ const count = computed(() => toPersianDigits(props.items.length))
           </span>
         </div>
 
-        <div class="flex items-center justify-between gap-2">
+        <div v-if="item.warranty" class="flex items-center justify-between gap-2">
           <span class="shrink-0">گارانتی:</span>
           <b class="min-w-0 font-semibold text-T-800">{{ item.warranty }}</b>
         </div>
@@ -54,7 +54,10 @@ const count = computed(() => toPersianDigits(props.items.length))
           </b>
         </template>
 
-        <span>محصول ({{ toPersianDigits(item.productCode) }}):</span>
+        <template v-if="item.productCode">
+          <span class="shrink-0">محصول:</span>
+          <b class="min-w-0 font-semibold text-T-800">{{ toPersianDigits(item.productCode) }}</b>
+        </template>
 
         <div class="flex items-center justify-between gap-2">
           <span class="shrink-0">تعداد:</span>

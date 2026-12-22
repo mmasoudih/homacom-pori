@@ -38,19 +38,33 @@ const canReturn = computed(
     && props.order.paymentStatus === "done",
 );
 
-const items = computed(() => [
-  { label: "مبلغ سفارش", value: `${formatPriceFa(props.order.amount)} تومان` },
-  {
-    label: "تخفیف",
-    value: `${formatPriceFa(props.order.shipping.discount)} تومان`,
-  },
-  { label: "نحوه ارسال", value: props.order.shipping.method },
-  { label: "تاریخ تحویل", value: props.order.shipping.deliveryDate },
-  {
-    label: "هزینه ارسال",
-    value: `${formatPriceFa(props.order.shipping.cost)} تومان`,
-  },
-]);
+const shippingCostLabel = computed(() =>
+  props.order.shipping.cost === 0
+    ? "رایگان"
+    : `${formatPriceFa(props.order.shipping.cost)} تومان`,
+);
+
+const items = computed(() => {
+  const rows = [
+    { label: "مبلغ سفارش", value: `${formatPriceFa(props.order.amount)} تومان` },
+    {
+      label: "تخفیف",
+      value: `${formatPriceFa(props.order.shipping.discount)} تومان`,
+    },
+  ];
+
+  if (props.order.tax)
+    rows.push({ label: "مالیات", value: `${formatPriceFa(props.order.tax)} تومان` });
+
+  rows.push({ label: "نحوه ارسال", value: props.order.shipping.method });
+
+  if (props.order.shipping.deliveryDate)
+    rows.push({ label: "تاریخ تحویل", value: props.order.shipping.deliveryDate });
+
+  rows.push({ label: "هزینه ارسال", value: shippingCostLabel.value });
+
+  return rows;
+});
 </script>
 
 <template>

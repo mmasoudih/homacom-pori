@@ -26,7 +26,7 @@ function select(key: string) {
       :class="tab.key === modelValue ? 'font-bold text-primary' : 'text-T-600'"
       @click="select(tab.key)"
     >
-      {{ tab.label }} ({{ toPersianDigits(tab.mobileCount ?? tab.count) }})
+      {{ tab.label }} ({{ toPersianDigits(tab.count) }})
     </button>
   </div>
 </template>

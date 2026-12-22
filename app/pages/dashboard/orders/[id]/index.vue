@@ -95,18 +95,33 @@ const mobileInfoItems = computed<{ label: string; value: string; stacked?: boole
   if (order.value.gate)
     rows.push({ label: 'درگاه پرداخت', value: gatewayLabel(order.value.gate) })
 
-  rows.push({ label: 'آدرس', value: order.value.receiver.address, stacked: true })
+  rows.push({ label: 'آدرس', value: toPersianDigits(order.value.receiver.address), stacked: true })
 
   return rows
 })
 
 const mobileAmountItems = computed<{ label: string; value: string }[]>(() => {
   if (!order.value) return []
-  return [
+
+  const rows = [
     { label: 'مبلغ سفارش', value: `${formatPriceFa(order.value.amount)} تومان` },
-    { label: 'تاریخ تحویل', value: order.value.shipping.deliveryDate },
-    { label: 'هزینه ارسال', value: `${formatPriceFa(order.value.shipping.cost)} تومان` },
+    { label: 'تخفیف', value: `${formatPriceFa(order.value.shipping.discount)} تومان` },
   ]
+
+  if (order.value.tax)
+    rows.push({ label: 'مالیات', value: `${formatPriceFa(order.value.tax)} تومان` })
+
+  if (order.value.shipping.deliveryDate)
+    rows.push({ label: 'تاریخ تحویل', value: order.value.shipping.deliveryDate })
+
+  rows.push({
+    label: 'هزینه ارسال',
+    value: order.value.shipping.cost === 0
+      ? 'رایگان'
+      : `${formatPriceFa(order.value.shipping.cost)} تومان`,
+  })
+
+  return rows
 })
 
 useHead({

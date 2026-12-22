@@ -38,6 +38,7 @@ interface ApiOrderItem {
   status?: string | null
   stock?: {
     id?: number | null
+    hex_code?: string | null
     color?: { title?: string | null, code?: string | null } | null
     warranty?: { title?: string | null } | null
   } | null
@@ -47,6 +48,7 @@ interface ApiOrderItem {
     title?: string | null
     title_en?: string | null
     product_code?: string | null
+    sku?: string | null
     slug?: string | null
     img?: string | null
   } | null
@@ -231,7 +233,10 @@ function titleOf(value: unknown): string {
 }
 
 function mapStatus(status: string): OrderStatus {
-  if (status === 'waiting_payment' || status === 'pending') return 'awaiting_payment'
+  // `waiting` is the unpaid invoice state before/after a failed gateway start;
+  // `payment_status` is `waiting_payment` alongside it.
+  if (status === 'waiting' || status === 'waiting_payment' || status === 'pending' || status === 'unpaid')
+    return 'awaiting_payment'
   if (status.startsWith('cancel_') || status === 'returned') return 'cancelled'
   if (status === 'delivery' || status === 'delivered') return 'delivered'
   // The fulfilment pipeline: these expose the postal-tracking block, which is
@@ -265,9 +270,9 @@ function mapItem(item: ApiOrderItem, apiBase: string): OrderItem {
     title: item.product_title ?? product?.title ?? '',
     image: resolveMediaUrl(product?.img, apiBase) || FALLBACK_IMAGE,
     color: titleOf(color),
-    colorHex: color?.code ?? '#d4d4d8',
+    colorHex: color?.code ?? stock?.hex_code ?? '#d4d4d8',
     warranty: titleOf(stock?.warranty),
-    productCode: product?.product_code ?? product?.slug ?? (product?.id != null ? String(product.id) : ''),
+    productCode: product?.product_code ?? product?.sku ?? product?.slug ?? (product?.id != null ? String(product.id) : ''),
     quantity: num(item.count),
     price: num(item.customer_price),
     priceType: item.price_type === 'floating' ? 'floating' : item.price_type === 'normal' ? 'normal' : undefined,
@@ -301,9 +306,11 @@ function flatAddress(order: ApiOrder): string {
     order.area,
     order.address,
     order.zip_code ? `کد پستی ${order.zip_code}` : null,
-  ]
+  ].filter((part): part is string => !!part && part !== '')
 
-  return parts.filter((part): part is string => !!part && part !== '').join('، ')
+  // Some responses repeat the province/city name (تهران، تهران); collapse
+  // consecutive duplicates so the address renders once.
+  return parts.filter((part, index) => part !== parts[index - 1]).join('، ')
 }
 
 /**
@@ -337,8 +344,15 @@ function mapBankTransfer(order: ApiOrder, apiBase: string): OrderBankTransfer | 
 
 function mapOrder(order: ApiOrder, apiBase: string): Order {
   const status = mapStatus(order.status)
-  const amount = num(order.total_customer_price ?? order.payable_price)
+  // `payable_price` is the final invoice total (products + tax + insurance +
+  // shipping - discounts); `total_customer_price` excludes tax/insurance.
+  const payablePrice = num(order.payable_price)
+  const amount = payablePrice || num(order.total_customer_price) || num(order.total_real_price)
   const paid = num(order.paid_price)
+  const discount = num(order.product_discount_price)
+    + num(order.total_row_discount_price)
+    + num(order.other_discount_price)
+    + num(order.total_coupon_price)
 
   let paymentInfo: Order['payment']
   if (amount > 0 || paid > 0) {
@@ -363,18 +377,20 @@ function mapOrder(order: ApiOrder, apiBase: string): Order {
     paymentStatus: mapPaymentStatus(order.payment_status),
     gate: text(order.gate) || undefined,
     paymentMethod: text(order.payment_method) || undefined,
-    payablePrice: num(order.payable_price) || amount,
+    payablePrice,
     paidPrice: paid,
+    discount,
+    tax: num(order.total_tax_price),
     items: (order.items ?? []).map(item => mapItem(item, apiBase)),
     transactions: mapTransactions(order.transactions),
     receiver: {
-      name: text(order.receiver_nickname ?? order.nickname),
-      phone: text(order.mobile ?? order.tel),
+      name: text(order.receiver_nickname) || text(order.nickname),
+      phone: text(order.mobile) || text(order.tel),
       address: flatAddress(order),
     },
     shipping: {
       method: text(order.shipping_title ?? order.carrier_title),
-      discount: 0,
+      discount,
       cost: num(order.total_shipping_price),
       deliveryDate: formatDate(order.delivery_date ?? order.post_delivery_date),
     },
@@ -412,7 +428,7 @@ function mapReferItem(item: ApiReferItem, orderItems: ApiOrderItem[], apiBase: s
       apiBase,
     ) || FALLBACK_IMAGE,
     color: titleOf(color),
-    colorHex: color?.code ?? '#d4d4d8',
+    colorHex: color?.code ?? match?.stock?.hex_code ?? '#d4d4d8',
     warranty: titleOf(match?.stock?.warranty),
     quantity: num(item.count ?? match?.count) || 1,
     amount: num(item.price),

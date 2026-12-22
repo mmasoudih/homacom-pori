@@ -82,7 +82,14 @@ const toneText: Record<StatusTone, string> = {
     <!-- Progress + delivery date -->
     <div v-if="!meta.hideProgress" class="mt-4 border-t border-T-300 pt-4">
       <div class="flex items-center justify-between gap-6">
-        <UiTypography as="span" size="md" weight="medium" color="subtle" class="whitespace-nowrap">
+        <UiTypography
+          v-if="order.deliveredAt"
+          as="span"
+          size="md"
+          weight="medium"
+          color="subtle"
+          class="whitespace-nowrap"
+        >
           تحویل:
           <UiTypography as="span" size="lg" weight="regular" class="ms-2.5">{{ order.deliveredAt }}</UiTypography>
         </UiTypography>
