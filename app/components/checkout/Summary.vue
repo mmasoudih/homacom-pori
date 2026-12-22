@@ -3,9 +3,10 @@ import { formatPriceFa } from '~/utils/format'
 
 withDefaults(
   defineProps<{
-    rows: Array<{ key: string, label: string, value: number, free?: boolean }>
+    rows: Array<{ key: string, label: string, value: number, free?: boolean, icon?: string }>
     total: number
     ctaLabel: string
+    totalLabel?: string
     /** Shown instead of the CTA while the step isn't ready (amber, Figma). */
     blockedLabel?: string
     title?: string
@@ -15,7 +16,7 @@ withDefaults(
     /** Disables the CTA while the order is being submitted. */
     busy?: boolean
   }>(),
-  { blockedLabel: '', title: '', class: '', payment: false, busy: false },
+  { blockedLabel: '', title: '', class: '', payment: false, busy: false, totalLabel: 'جمع کل' },
 )
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ const rowIcons: Record<string, string> = {
           class="flex h-[45px] items-center gap-1.5 border-b border-T-300 last:border-b-0 max-lg:last:border-b"
           :class="payment ? 'max-lg:px-0' : 'max-lg:px-3'"
         >
-          <img :src="rowIcons[row.key]" alt="" class="size-5 shrink-0">
+          <img v-if="row.icon ?? rowIcons[row.key]" :src="row.icon ?? rowIcons[row.key]" alt="" class="size-5 shrink-0">
 
           <UiTypography as="span" size="md" color="muted">{{ row.label }}:</UiTypography>
 
@@ -76,7 +77,7 @@ const rowIcons: Record<string, string> = {
     <div v-if="!payment" class="flex flex-col gap-3">
       <!-- Desktop total -->
       <div class="hidden min-h-[26px] items-center justify-between gap-2 lg:flex">
-        <UiTypography as="span" size="lg" weight="semibold">جمع کل</UiTypography>
+        <UiTypography as="span" size="lg" weight="semibold">{{ totalLabel }}</UiTypography>
 
         <span class="flex items-baseline gap-1.5">
           <UiTypography as="span" size="2xl" weight="bold" leading="none">
@@ -92,7 +93,7 @@ const rowIcons: Record<string, string> = {
       <div class="flex justify-end px-4 lg:hidden">
         <div class="flex flex-col gap-0.5">
           <UiTypography as="span" size="sm" weight="semibold" color="subtle" class="leading-[14px]">
-            جمع کل:
+            {{ totalLabel }}:
           </UiTypography>
 
           <span class="flex items-baseline gap-1.5">

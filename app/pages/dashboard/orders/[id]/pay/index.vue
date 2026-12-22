@@ -1,38 +1,69 @@
 <script setup lang="ts">
-import { IconCircleCheckFilled, IconInfoCircle, IconWallet } from '@tabler/icons-vue'
 import { toast } from 'vue-sonner'
+import type { PaymentMethod } from '~/composables/useCheckout'
 import { apiErrorMessage } from '~/composables/useApi'
-import { useShopOptions } from '~/composables/useShopOptions'
-import { formatPriceFa, toPersianDigits } from '~/utils/format'
+import { formatPriceFa } from '~/utils/format'
 import { redirectToGateway } from '~/utils/payment'
 
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => String(route.params.id))
 const { order } = useOrderDetail(id)
-const { paymentOptions } = useShopOptions()
+const {
+  gateways,
+  installments,
+  walletOption,
+  bankTransferOption,
+  bankAccounts,
+} = useShopOptions()
+const { profile, load: loadProfile } = useUserProfile()
 const { repay } = useOrderActions()
 
-const selectedMethodId = ref('')
+await loadProfile()
+
+const paymentMethod = ref<PaymentMethod>('online')
+const gatewayId = ref('')
+const installmentId = ref('')
 const paying = ref(false)
 
-/**
- * A bank-transfer method without an active account cannot be paid, so it is
- * hidden from the list instead of offering a dead end.
- */
-const repayMethods = computed(() =>
-  paymentOptions.value.filter(option =>
-    option.type !== 'bank_transfer' || option.bankAccounts.length > 0,
-  ),
-)
-
-// Default to the first online gateway as soon as `/public/payment-methods`
-// resolves (the fallback list also works when the API is unreachable).
-watch(repayMethods, (options) => {
-  if (selectedMethodId.value && options.some(option => option.id === selectedMethodId.value)) return
-  const first = options.find(option => option.type === 'online') ?? options[0]
-  selectedMethodId.value = first?.id ?? ''
+// Keep the active gateway / installment provider valid once the public list
+// arrives, exactly like the cart checkout payment step.
+watch(gateways, (rows) => {
+  if (!rows.some(gateway => gateway.id === gatewayId.value))
+    gatewayId.value = rows[0]?.id ?? ''
 }, { immediate: true })
+
+watch(installments, (rows) => {
+  if (!rows.some(provider => provider.id === installmentId.value))
+    installmentId.value = rows[0]?.id ?? ''
+}, { immediate: true })
+
+// Fall back to another available method when the default online group is
+// empty, so the CTA never points at a missing `payment_method_id`.
+watch([gateways, installments, walletOption, bankTransferOption], () => {
+  if (paymentMethod.value === 'online' && gateways.value.length) return
+  if (paymentMethod.value === 'installment' && installments.value.length) return
+  if (paymentMethod.value === 'wallet' && walletOption.value) return
+  if (
+    paymentMethod.value === 'bank_transfer'
+    && bankTransferOption.value
+    && bankAccounts.value.length
+  ) return
+
+  if (gateways.value.length) paymentMethod.value = 'online'
+  else if (installments.value.length) paymentMethod.value = 'installment'
+  else if (walletOption.value) paymentMethod.value = 'wallet'
+  else if (bankTransferOption.value && bankAccounts.value.length)
+    paymentMethod.value = 'bank_transfer'
+}, { immediate: true })
+
+/** The `payment_method_id` passed to `POST /order/{order}/repay`. */
+const selectedMethodId = computed(() => {
+  if (paymentMethod.value === 'wallet') return walletOption.value?.id ?? ''
+  if (paymentMethod.value === 'installment') return installmentId.value
+  if (paymentMethod.value === 'bank_transfer') return bankTransferOption.value?.id ?? ''
+  return gatewayId.value
+})
 
 const totals = computed(() => {
   const total = order.value?.payablePrice ?? order.value?.amount ?? 0
@@ -40,21 +71,33 @@ const totals = computed(() => {
   return { total, paid, remaining: Math.max(0, total - paid) }
 })
 
-const selectedMethod = computed(
-  () => paymentOptions.value.find(option => option.id === selectedMethodId.value) ?? null,
+const discountTotal = computed(() =>
+  order.value?.discount ?? order.value?.shipping.discount ?? 0,
 )
+
+const walletBalance = computed(() => profile.value.credit ?? 0)
+const walletInsufficient = computed(() => walletBalance.value < totals.value.remaining)
+
+const summaryRows = computed(() => [
+  { key: 'items', label: 'مبلغ سفارش', value: totals.value.total },
+  { key: 'paid', label: 'پرداخت‌شده', value: totals.value.paid, icon: '' },
+])
 
 /** Bank transfer has no gateway: the CTA only switches the invoice to it. */
 const payLabel = computed(() =>
-  selectedMethod.value?.type === 'bank_transfer' ? 'ادامه' : 'پرداخت',
+  paymentMethod.value === 'bank_transfer' ? 'ادامه' : 'پرداخت',
 )
+
+const ctaLabel = computed(() => (paying.value ? 'در حال انتقال…' : payLabel.value))
+const payBusy = computed(() => paying.value || !selectedMethodId.value)
 
 async function pay() {
   if (!order.value) return
   if (!selectedMethodId.value) {
-    toast.error('روش پرداخت را انتخاب کنید.')
+    toast.error('روش پرداخت انتخاب‌شده در دسترس نیست؛ لطفاً صفحه را دوباره بارگذاری کنید.')
     return
   }
+  if (paying.value) return
 
   paying.value = true
   try {
@@ -72,7 +115,7 @@ async function pay() {
 
     // The repay response only documents `data.payment`; the bank-transfer
     // branch is decided from the method the customer picked (it has no gateway).
-    if (selectedMethod.value?.type === 'bank_transfer') {
+    if (paymentMethod.value === 'bank_transfer') {
       toast.success(res.message || 'فاکتور برای واریز بانکی ثبت شد.', {
         description: 'رسید واریز را از صفحه سفارش بارگذاری کنید تا کارشناسان بررسی کنند.',
       })
@@ -94,180 +137,118 @@ async function pay() {
 }
 
 useHead({
-  title: 'تکمیل پرداخت سفارش | هماکام',
+  title: 'اطلاعات پرداخت | هماکام',
 })
 </script>
 
 <template>
-  <div>
-    <DashboardOrdersCheckoutShell :back-to="`/dashboard/orders/${id}`">
-    <template v-if="order">
-      <!-- Banner -->
-      <div class="flex items-start gap-3 rounded-[16px] bg-indigo-50 p-4 lg:p-5">
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-indigo-500">
-          <IconInfoCircle class="size-6" />
-        </span>
-        <div class="flex flex-col gap-1">
-          <h1 class="text-[13.5px] font-bold text-indigo-700">
-            تکمیل پرداخت سفارش {{ toPersianDigits(order.code) }}
-          </h1>
-          <p class="text-[12px] leading-[22px] text-indigo-500">
-            پرداخت اولیه ثبت شد؛ با تکمیل پرداخت، سفارش نهایی می‌شود. اگر مجموع پرداخت‌ها به مبلغ سفارش نرسید، می‌توانید باقی‌مانده را در چند مرحله و با روش‌های مختلف پرداخت کنید.
-          </p>
-        </div>
-      </div>
-
-      <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
-        <!-- Payment methods -->
-        <section class="rounded-[20px] border border-T-400 bg-T-50 p-4 lg:p-6">
-          <h2 class="text-[14px] font-bold text-T-900">روش پرداخت</h2>
-
-          <div v-if="repayMethods.length" class="mt-5 flex flex-col gap-3">
-            <div
-              v-for="method in repayMethods"
-              :key="method.id"
-              class="rounded-xl border p-4 transition-colors"
-              :class="selectedMethodId === method.id ? 'border-primary/50' : 'border-T-400'"
-              role="button"
-              tabindex="0"
-              @click="selectedMethodId = method.id"
-              @keydown.enter="selectedMethodId = method.id"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-start gap-3">
-                  <span class="mt-0.5 flex size-5 items-center justify-center text-T-700">
-                    <img
-                      v-if="method.logo"
-                      :src="method.logo"
-                      :alt="method.title"
-                      class="size-5 object-contain"
-                    >
-                    <IconWallet v-else class="size-5" />
-                  </span>
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[13px] font-bold text-T-900">{{ method.title }}</span>
-                    <span class="text-[11.5px] text-T-600">{{ method.description || method.typeFa }}</span>
-                    <span
-                      v-if="method.percentage"
-                      class="text-[11.5px] font-semibold text-[#5A6AFF]"
-                    >
-                      {{ toPersianDigits(method.percentage) }}٪ سود پرداخت
-                    </span>
-                  </div>
-                </div>
-
-                <span
-                  class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2"
-                  :class="selectedMethodId === method.id ? 'border-primary' : 'border-T-400'"
-                >
-                  <span v-if="selectedMethodId === method.id" class="size-2.5 rounded-full bg-primary" />
-                </span>
-              </div>
-
-              <div v-if="selectedMethodId === method.id && method.type === 'bank_transfer'" class="mt-3">
-                <CheckoutBankAccounts :accounts="method.bankAccounts" />
-              </div>
-
-              <div v-else-if="selectedMethodId === method.id && method.typeFa" class="mt-3">
-                <DashboardOrdersAlertNote>
-                  {{ method.typeFa }}
-                </DashboardOrdersAlertNote>
-              </div>
-            </div>
-          </div>
-
-          <p v-else class="mt-5 text-[12.5px] text-T-600">
-            روش پرداخت فعالی یافت نشد. لطفا بعدا دوباره تلاش کنید.
-          </p>
-        </section>
-
-        <!-- Summary -->
-        <aside class="rounded-[20px] border border-T-400 bg-T-50 p-4 lg:p-5">
-          <div class="flex flex-col gap-4 text-[12.5px]">
-            <div class="flex items-center justify-between gap-3 text-T-600">
-              <span>مبلغ سفارش:</span>
-              <span class="font-bold text-T-900">{{ formatPriceFa(totals.total) }} تومان</span>
-            </div>
-            <div class="flex items-center justify-between gap-3 text-T-600">
-              <span>پرداخت‌شده:</span>
-              <span class="flex items-center gap-1.5 font-bold text-T-900">
-                {{ formatPriceFa(totals.paid) }} تومان
-                <IconCircleCheckFilled class="size-4 text-emerald-500" />
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-3 text-T-600">
-              <span>باقی‌مانده:</span>
-              <span class="text-[13px] font-extrabold text-T-900">{{ formatPriceFa(totals.remaining) }} تومان</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="mt-5 h-11 w-full rounded-xl bg-primary text-[13px] font-bold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="paying || !repayMethods.length"
-            @click="pay"
-          >
-            {{ paying ? 'در حال انتقال…' : payLabel }}
-          </button>
-
-          <p v-if="selectedMethod" class="mt-3 text-center text-[11.5px] text-T-600">
-            {{ selectedMethod.title }}
-          </p>
-        </aside>
-      </div>
-    </template>
-
-    <div v-else class="rounded-[20px] border border-T-400 bg-T-50 p-10 text-center">
-      <p class="text-[14px] font-bold text-T-900">سفارش مورد نظر یافت نشد.</p>
-      <NuxtLink to="/dashboard/orders" class="mt-3 inline-block text-[13px] font-semibold text-primary">
-        بازگشت به سفارش‌های من
-      </NuxtLink>
-    </div>
-  </DashboardOrdersCheckoutShell>
-
-  <DashboardOrdersMobileBareShell
-    v-if="order"
-    title="اطلاعات پرداخت"
-    align="center"
-    :back-to="`/dashboard/orders/${id}`"
-  >
-    <DashboardOrdersMobileCheckoutSummary
-      :methods="repayMethods"
-      :selected-method="selectedMethodId"
-      :order-code="order.code"
-      :total="totals.total"
-      :paid="totals.paid"
-      :remaining="totals.remaining"
-      @update:selected-method="selectedMethodId = $event"
+  <div class="flex min-h-dvh flex-col bg-T-50">
+    <CheckoutHeader
+      back-label="بازگشت به جزئیات سفارش"
+      title="اطلاعات پرداخت"
+      :back-to="`/dashboard/orders/${id}`"
     />
 
-    <div v-if="selectedMethod?.type === 'bank_transfer'" class="mt-4">
-      <CheckoutBankAccounts :accounts="selectedMethod.bankAccounts" />
-    </div>
-    <template #footer>
-      <button
-        type="button"
-        class="h-12 w-full rounded-xl bg-primary text-[13px] font-bold text-white disabled:opacity-60"
-        :disabled="paying || !repayMethods.length"
-        @click="pay"
-      >
-        {{ paying ? 'در حال انتقال…' : payLabel }}
-      </button>
-    </template>
-  </DashboardOrdersMobileBareShell>
+    <main
+      class="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-[200px] pt-4 lg:px-[45px] lg:pb-16 lg:pt-6"
+    >
+      <template v-if="order">
+        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_324px] lg:gap-[38px]">
+          <!-- ============================ Content ============================ -->
+          <div class="flex min-w-0 flex-col gap-4 lg:gap-6">
+            <section class="flex flex-col gap-[17px] lg:gap-6 lg:rounded-[12px] lg:border lg:border-T-400 lg:p-5">
+              <UiTypography as="h2" size="lg" weight="bold" class="lg:text-[18px]">
+                روش پرداخت
+              </UiTypography>
 
-  <DashboardOrdersMobileBareShell
-    v-else
-    title="اطلاعات پرداخت"
-    align="center"
-    :back-to="`/dashboard/orders/${id}`"
-  >
-    <div class="rounded-2xl border border-T-300 bg-T-50 p-10 text-center">
-      <p class="text-[14px] font-bold text-T-900">سفارش مورد نظر یافت نشد.</p>
-      <NuxtLink to="/dashboard/orders" class="mt-3 inline-block text-[13px] font-semibold text-primary">
-        بازگشت به سفارش‌های من
-      </NuxtLink>
+              <CheckoutPaymentMethods
+                v-model:method="paymentMethod"
+                v-model:gateway-id="gatewayId"
+                v-model:installment-id="installmentId"
+                :gateways="gateways"
+                :installments="installments"
+                :bank-accounts="bankAccounts"
+                :wallet-balance="walletBalance"
+                :wallet-insufficient="walletInsufficient"
+              />
+            </section>
+          </div>
+
+          <!-- ========================= Desktop summary ======================== -->
+          <CheckoutSummary
+            :rows="summaryRows"
+            :total="totals.remaining"
+            total-label="باقی‌مانده"
+            :cta-label="ctaLabel"
+            :busy="payBusy"
+            class="sticky top-6 hidden lg:flex"
+            @submit="pay"
+          />
+        </div>
+
+        <!-- ========================= Mobile order ========================= -->
+        <div class="mt-6 lg:hidden">
+          <CheckoutSummary
+            :payment="true"
+            title="صورت‌حساب:"
+            :rows="summaryRows"
+            :total="totals.remaining"
+            cta-label=""
+          />
+        </div>
+      </template>
+
+      <div v-else class="rounded-[12px] border border-T-400 bg-T-50 p-10 text-center">
+        <p class="text-[14px] font-bold text-T-900">سفارش مورد نظر یافت نشد.</p>
+        <NuxtLink to="/dashboard/orders" class="mt-3 inline-block text-[13px] font-semibold text-primary">
+          بازگشت به سفارش‌های من
+        </NuxtLink>
+      </div>
+    </main>
+
+    <!-- ========================= Mobile sticky CTA ======================== -->
+    <div
+      v-if="order"
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-T-400 bg-T-50/95 px-[18px] pb-[calc(19px+env(safe-area-inset-bottom))] pt-[10px] backdrop-blur lg:hidden"
+    >
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-col">
+          <div class="flex h-[45px] items-center gap-1.5 border-b border-T-300 px-3">
+            <img src="/icons/cart/row-discount.svg" alt="" class="size-5 shrink-0">
+            <UiTypography as="span" size="md" color="muted">تخفیف:</UiTypography>
+            <span class="ms-auto flex items-baseline gap-1.5">
+              <UiTypography as="span" size="lg" weight="medium" leading="none">
+                {{ formatPriceFa(discountTotal) }}
+              </UiTypography>
+              <UiTypography as="span" size="sm" weight="semibold" leading="none" color="subtle">
+                تومان
+              </UiTypography>
+            </span>
+          </div>
+
+          <div class="flex h-[46px] items-center gap-1.5 px-3">
+            <img src="/icons/cart/row-items.svg" alt="" class="size-5 shrink-0">
+            <UiTypography as="span" size="md" color="muted">مبلغ قابل پرداخت</UiTypography>
+            <span class="ms-auto flex items-baseline gap-1.5">
+              <UiTypography as="span" size="2xl" weight="semibold" class="leading-[22px]">
+                {{ formatPriceFa(totals.remaining) }}
+              </UiTypography>
+              <UiTypography as="span" size="sm" weight="semibold" leading="none" color="subtle">
+                تومان
+              </UiTypography>
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="flex h-[42px] w-full items-center justify-center rounded-[12px] bg-R-300 disabled:opacity-60"
+          :disabled="payBusy"
+          @click="pay"
+        >
+          <UiTypography as="span" size="lg" weight="bold" color="white">{{ ctaLabel }}</UiTypography>
+        </button>
+      </div>
     </div>
-  </DashboardOrdersMobileBareShell>
   </div>
 </template>
